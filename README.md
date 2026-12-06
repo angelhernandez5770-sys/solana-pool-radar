@@ -78,6 +78,12 @@ which is a different question with different maths.
    and freeze authority by design, so NVDAx scores 100/100 with an explanation, while a memecoin in
    the identical state scores 45/100.
 
+6. **Every analysis is linkable.** `?pool=<address>` opens a pool's full analysis directly — so a
+   finding can be shown rather than described. The `ՍЅᎠТ` pool above:
+   [open it](https://solana-pool-radar.vercel.app/?pool=EDJdCNijPJwEL28mHWQteNDoRC1RfZG1iqB5XezW9bp7).
+   Links keep working when a pool drops out of the top 500: it is then fetched on its own and its
+   fee read from the chain. The multi-chain analyzer takes the same parameter.
+
 ---
 
 ## What is new in this project

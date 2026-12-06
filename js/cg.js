@@ -155,6 +155,21 @@ export async function enrichWithLlama(p) {
   return p;
 }
 
+// Un pool suelto por su dirección, ya normalizado.
+//
+// POR QUÉ: el universo son los 500 de más volumen, y un enlace directo tiene que
+// seguir funcionando aunque ese pool haya salido del corte — que es justo lo que le
+// pasará al pool del USDT falso en cuanto le baje el volumen.
+export async function fetchPoolByAddress(address, network = SOL) {
+  const res = await gtFetch(`/networks/${network}/pools/${address}?include=base_token,quote_token,dex`,
+    { ttl: 5 * 60e3, priority: 'keep' });
+  if (!res?.data) return null;
+  const inc = {};
+  (res.included || []).forEach(i => { inc[i.id] = i; });
+  const p = normalize(res.data, inc, network);
+  return p.address ? p : null;
+}
+
 // Megafiltro: el listado completo. onPage permite pintar según llegan las páginas.
 export async function fetchUniverse({ network = SOL, pages = 25, sort = 'h24_volume_usd_desc', onPage } = {}) {
   const out = [];

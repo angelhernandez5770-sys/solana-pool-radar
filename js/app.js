@@ -305,7 +305,7 @@ function renderTable() {
   tbody.replaceChildren(...rows.map(p => {
     const tr = document.createElement('tr');
     tr.innerHTML = rowHtml(p);
-    tr.onclick = () => openDetail(p, state.enriched.get(p.pool));
+    tr.onclick = () => { setUrlPool(p.pool); openDetail(p, state.enriched.get(p.pool)); };
     tr.dataset.pool = p.pool;
     return tr;
   }));
@@ -567,9 +567,41 @@ async function load(force = false) {
       `${state.pools.length.toLocaleString('es-ES')} pools · actualizado ${new Date().toLocaleTimeString('es-ES')}`;
     renderChips();
     refresh();
+    abrirPoolDeLaUrl();
   } catch (e) {
     banner.innerHTML = `⚠ Error cargando datos: ${escapeHtml(e.message)}. <a href="#" onclick="location.reload();return false">Reintentar</a>`;
   }
+}
+
+// ---------- enlace directo a un pool (?pool=…) ----------
+// POR QUÉ: un análisis solo sirve si se puede señalar. Con 15.000 pools en 14 redes,
+// decirle a alguien «busca XAUT0-USDT en Arbitrum y filtra por Uniswap» no es
+// compartir un análisis; un enlace sí lo es. El identificador es el del propio pool
+// (id de DefiLlama, o cg:red:dirección para los que vienen de GeckoTerminal).
+
+const urlPool = () => new URLSearchParams(location.search).get('pool');
+
+function setUrlPool(id) {
+  const u = new URL(location.href);
+  if (id) u.searchParams.set('pool', id); else u.searchParams.delete('pool');
+  history.replaceState(null, '', u);
+}
+
+document.addEventListener('detail-closed', () => setUrlPool(null));
+
+function abrirPoolDeLaUrl() {
+  const id = urlPool();
+  if (!id) return;
+  const p = state.pools.find(x => x.pool === id);
+  if (!p) {
+    // El enlace puede apuntar a un pool de GeckoTerminal de una red que no está
+    // cargada. Mejor decirlo que dejar al usuario mirando la lista sin saber por qué.
+    setUrlPool(null);
+    document.getElementById('data-status').textContent +=
+      ' · el enlace apuntaba a un pool que no está en el universo cargado';
+    return;
+  }
+  openDetail(p, state.enriched.get(p.pool));
 }
 
 // el comparador lee el universo ya cargado, sin pedir nada a las APIs

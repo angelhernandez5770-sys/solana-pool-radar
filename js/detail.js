@@ -25,6 +25,8 @@ export function closeDetail() {
   destroyCharts();
   overlay().classList.add('hidden');
   overlay().innerHTML = '';
+  // quien mantenga la URL sincronizada con el pool abierto necesita enterarse
+  document.dispatchEvent(new CustomEvent('detail-closed'));
 }
 
 document.addEventListener('keydown', e => {
@@ -56,6 +58,9 @@ export async function openDetail(p, preMatch) {
         <div class="detail-sub" id="reliab-sub"></div>
       </div>
       <div class="head-actions">
+        ${new URLSearchParams(location.search).has('pool')
+          ? `<button class="copy-btn" data-copy="${escapeHtml(location.href)}" title="Copia el enlace a esta ficha. Quien lo abra entra directamente en este pool, sin tener que buscarlo">🔗 Copiar enlace</button>`
+          : ''}
         <button class="copy-btn" id="compare-btn" title="Ver todos los pools de este mismo par, en todas las redes cargadas">⇄ Comparar este par</button>
         <button class="close-btn" id="detail-close" title="Cerrar (Esc)">✕</button>
       </div>
