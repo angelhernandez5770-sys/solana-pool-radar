@@ -361,14 +361,49 @@ export async function openDetail(p, preMatch) {
 
 // ---------- portapapeles ----------
 
+// navigator.clipboard falla sin avisar en bastantes sitios: sin https, sin foco en la
+// página, o con el permiso denegado. Antes la promesa se rompía en silencio y el botón
+// se quedaba igual, así que parecía que la herramienta no copiaba nada. Ahora hay
+// respaldo con execCommand y, si tampoco va, se dice y se deja el texto seleccionado
+// para copiarlo a mano con Ctrl+C.
+async function copiarAlPortapapeles(texto) {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch { /* seguimos con el respaldo */ }
+  const ta = document.createElement('textarea');
+  ta.value = texto;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function seleccionarTexto(nodo) {
+  if (!nodo) return;
+  const r = document.createRange();
+  r.selectNodeContents(nodo);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
 function onCopyClick(e) {
   const btn = e.target.closest('.copy-btn');
   if (!btn) return;
-  navigator.clipboard.writeText(btn.dataset.copy).then(() => {
-    const old = btn.textContent;
-    btn.textContent = '✓ Copiado';
-    btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = old; btn.classList.remove('copied'); }, 1400);
+  const old = btn.textContent;
+  copiarAlPortapapeles(btn.dataset.copy).then(ok => {
+    btn.textContent = ok ? '✓ Copiado' : '✕ Cópialo con Ctrl+C';
+    btn.classList.add(ok ? 'copied' : 'copy-failed');
+    if (!ok) seleccionarTexto(btn.closest('.addr-row')?.querySelector('code'));
+    setTimeout(() => {
+      btn.textContent = old;
+      btn.classList.remove('copied', 'copy-failed');
+    }, ok ? 1400 : 3500);
   });
 }
 
@@ -489,6 +524,11 @@ function renderAddresses(D, ch) {
           target="_blank" rel="noopener"
           title="Abre este pool concreto en ${escapeHtml(dep.label)}, listo para depositar. Conectas tu cartera allí: aquí no se firma nada.">Abrir en ${escapeHtml(dep.label)} ↗</a></span>
       </div>`);
+    // El enlace, a la vista y no solo detrás de un botón: así se entiende para qué
+    // sirve, se puede seleccionar a mano y se ve que lleva a este pool y no a la lista.
+    if (new URLSearchParams(location.search).has('pool')) {
+      rows.push(row('Enlace a esta ficha', location.href));
+    }
     rows.push(row('Pool', gt.address));
     if (gt.baseToken) rows.push(row(`Token ${escapeHtml(gt.baseToken.symbol)}`, gt.baseToken.address));
     if (gt.quoteToken) rows.push(row(`Token ${escapeHtml(gt.quoteToken.symbol)}`, gt.quoteToken.address));
