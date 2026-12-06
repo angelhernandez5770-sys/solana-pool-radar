@@ -17,11 +17,11 @@ instance, trades under $600K a day and never reaches the top 500.
 
 ## What it looks like
 
-![The radar: 500 Solana pools with fee, APR, liquidity and a verdict each](docs/1-radar.jpg)
-*The universe. 500 pools sorted by 24h volume, each with the fee read from its on-chain account
-and a risk verdict. The top row by volume is the fake USDT.*
+![The radar: 500 Solana pools with fee, APR, liquidity and a verdict each](docs/1-radar.png)
+*The universe. 500 pools sorted by 24h volume, each with the fee read from its on-chain account,
+the share the protocol keeps, and a risk verdict. The top row by volume is the fake USDT.*
 
-![Verdict 8/100 Avoid: impersonates USDT, top 10 hold 99%, six days old](docs/2-verdict.jpg)
+![Verdict 8/100 Avoid: impersonates USDT, top 10 hold 99%, six days old](docs/2-verdict.png)
 *The verdict, with every reason visible and traced to an API field. The `ՍЅᎠТ` pool passes
 Coingecko's own gt_score and has revoked authorities — and still scores 8/100.*
 
@@ -29,7 +29,12 @@ Coingecko's own gt_score and has revoked authorities — and still scores 8/100.
 *Three ranges backtested over every historical window. Enter your capital and the result is in
 dollars against simply holding: fees earned, impermanent loss, gas, and the net.*
 
-![Full-range view for a constant-product AMM, with Uniswap v2 impermanent loss](docs/4-full-range.jpg)
+![Daily APR as a line over daily TVL as bars, 30 days](docs/4-apr-tvl.png)
+*Today's APR is one day. This is the same pool day by day: whether the yield holds or was a spike,
+and what the liquidity did underneath it. A pool paying 300% on the day its TVL collapsed is not
+paying 300%.*
+
+![Full-range view for a constant-product AMM, with Uniswap v2 impermanent loss](docs/5-full-range.jpg)
 *And when choosing a range is not possible — 309 of the 500 pools run on constant-product AMMs —
 it says so and switches to full-range maths instead of offering a decision that does not exist.*
 
