@@ -917,7 +917,11 @@ function renderPriceChart(D, bandKey) {
 
 // Pools sin rango (PumpSwap, Raydium v4): una tarjeta por horizonte, con el IL
 // clásico de v2 y el rendimiento SIN recortar, porque la posición nunca se sale.
-function renderFullRange(D, el, { yieldAnnual, yieldLabel, gas, gasKnown }) {
+// Que este DEX no tiene rangos no depende de que haya histórico de precio: se sabe por
+// el contrato. Así que el título y el aviso se ponen siempre, incluso cuando no hay
+// datos suficientes para estimar el IL, o un pool recién creado seguiría diciendo
+// «estrategia de rango para LP concentrada», que es justo lo contrario de lo que es.
+function marcarSinRango(D) {
   const titulo = document.getElementById('ranges-title');
   if (titulo) {
     titulo.innerHTML = `Qué esperar de esta posición <span class="hint">este DEX es de producto constante: tu liquidez cubre todos los precios y <b>no se elige rango</b></span>`;
@@ -933,6 +937,10 @@ function renderFullRange(D, el, { yieldAnnual, yieldLabel, gas, gasKnown }) {
       así que no hay rango que probar ni tiempo fuera de rango que calcular. Si quieres concentrar liquidez en este par,
       mira si existe en un DEX que lo permita (Orca, Raydium CLMM o Meteora) con el botón «Comparar este par».</div>`;
   }
+}
+
+function renderFullRange(D, el, { yieldAnnual, yieldLabel, gas, gasKnown }) {
+  marcarSinRango(D);
 
   const f = v => Math.abs(v) >= 1000 ? fmtUsd(Math.abs(v))
     : Math.abs(v) > 0 && Math.abs(v) < 0.01 ? '$' + Math.abs(v).toPrecision(2) : '$' + Math.abs(v).toFixed(2);
@@ -990,6 +998,11 @@ function renderFullRange(D, el, { yieldAnnual, yieldLabel, gas, gasKnown }) {
 function renderRanges(D) {
   const el = document.getElementById('ranges-grid');
   if (!D.ranges) {
+    if (FULL_RANGE_DEX.has(D.p.project)) {
+      marcarSinRango(D);
+      el.innerHTML = '<div class="gt-pending">Histórico de precio insuficiente para estimar el impermanent loss (mínimo ~15 días).</div>';
+      return;
+    }
     el.innerHTML = '<div class="gt-pending">Histórico de precio insuficiente para calcular rangos (mínimo ~15 días).</div>';
     return;
   }
