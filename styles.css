@@ -258,6 +258,12 @@ tbody tr:hover { background: var(--bg2); }
 .copy-btn.copied { color: var(--green); border-color: var(--green); }
 .ext-links a { color: var(--accent); text-decoration: none; }
 .ext-links a:hover { text-decoration: underline; }
+/* El enlace para depositar es el único que lleva a actuar con dinero: se marca para
+   que no se confunda con los de consulta (GeckoTerminal, Solscan, DexScreener). */
+.ext-links a.dex-deposit {
+  border: 1px solid var(--accent); border-radius: 5px; padding: 2px 9px; font-weight: 600;
+}
+.ext-links a.dex-deposit:hover { background: var(--accent); color: var(--bg1); text-decoration: none; }
 
 .period-tabs, .chart-tabs { display: inline-flex; gap: 4px; }
 .period-tabs button, .chart-tabs button {

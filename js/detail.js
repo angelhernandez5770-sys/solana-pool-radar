@@ -451,6 +451,25 @@ export function renderRiskBox(D) {
       <div class="muted">${escapeHtml(x.detail)}</div></div></div>`).join('')}</div>` : ''}`;
 }
 
+// Enlace para entrar en el pool en su propio DEX, que es lo que falta entre analizar
+// y actuar: hasta ahora había que copiar la dirección y buscarla a mano.
+//
+// Cada patrón está comprobado abriéndolo con un pool real de ese DEX el 6 dic 2026:
+// todos caen en la pantalla de ESE pool (nombre del par y botón de depositar), no en
+// la portada. Solo Solana: en EVM cada DEX tiene su esquema y no están verificados,
+// así que allí se dejan GeckoTerminal y DexScreener y no se inventa nada.
+// Cubre 466 de los 500 pools del universo; el resto (zerofi, manifest, hadron,
+// humidifi, byreal, jup-lend-amm, pancakeswap-v3) no tiene enlace porque no lo hemos
+// verificado. La clave es el id de DEX de GeckoTerminal, no el nombre del protocolo.
+const DEX_DEPOSITO = {
+  pumpswap: { label: 'PumpSwap', url: a => `https://swap.pump.fun/deposit?pool=${a}` },
+  orca: { label: 'Orca', url: a => `https://www.orca.so/pools/${a}` },
+  'raydium-clmm': { label: 'Raydium', url: a => `https://raydium.io/clmm/create-position/?pool_id=${a}` },
+  raydium: { label: 'Raydium', url: a => `https://raydium.io/liquidity/increase/?mode=add&pool_id=${a}` },
+  meteora: { label: 'Meteora', url: a => `https://app.meteora.ag/dlmm/${a}` },
+  'meteora-damm-v2': { label: 'Meteora', url: a => `https://app.meteora.ag/dammv2/${a}` },
+};
+
 function renderAddresses(D, ch) {
   const { p, gt } = D;
   const el = document.getElementById('addr-list');
@@ -462,12 +481,23 @@ function renderAddresses(D, ch) {
       <button class="copy-btn" data-copy="${escapeHtml(addr)}">Copiar</button>
     </div>` : '';
   if (gt) {
+    const dep = p.chain === 'Solana' ? DEX_DEPOSITO[gt.dexId] : null;
+    if (dep) rows.push(`
+      <div class="addr-row">
+        <span class="a-label">Entrar</span>
+        <span class="ext-links"><a class="dex-deposit" href="${escapeHtml(dep.url(encodeURIComponent(gt.address)))}"
+          target="_blank" rel="noopener"
+          title="Abre este pool concreto en ${escapeHtml(dep.label)}, listo para depositar. Conectas tu cartera allí: aquí no se firma nada.">Abrir en ${escapeHtml(dep.label)} ↗</a></span>
+      </div>`);
     rows.push(row('Pool', gt.address));
     if (gt.baseToken) rows.push(row(`Token ${escapeHtml(gt.baseToken.symbol)}`, gt.baseToken.address));
     if (gt.quoteToken) rows.push(row(`Token ${escapeHtml(gt.quoteToken.symbol)}`, gt.quoteToken.address));
     const links = [];
     if (gt.source !== 'dexscreener' && ch?.gt) {
       links.push(`<a href="https://www.geckoterminal.com/${encodeURIComponent(ch.gt)}/pools/${encodeURIComponent(gt.address)}" target="_blank" rel="noopener">GeckoTerminal ↗</a>`);
+    }
+    if (p.chain === 'Solana') {
+      links.push(`<a href="https://solscan.io/account/${encodeURIComponent(gt.address)}" target="_blank" rel="noopener">Solscan ↗</a>`);
     }
     if (gt.url) links.push(`<a href="${escapeHtml(gt.url)}" target="_blank" rel="noopener">DexScreener ↗</a>`);
     else if (ch?.ds) links.push(`<a href="https://dexscreener.com/${encodeURIComponent(ch.ds)}/${encodeURIComponent(gt.address)}" target="_blank" rel="noopener">DexScreener ↗</a>`);
