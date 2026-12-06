@@ -25,7 +25,10 @@ export const CHAINS = [
   { key: 'arc',       label: 'Arc',       llama: 'Arc',            gt: 'arc',         ds: 'arc',       color: '#3d7bff', alwaysShow: true, gtUniverse: true },
 ];
 
-export const DEFAULT_SELECTED = ['ethereum'];
+// Solana por defecto: el analizador se abre desde el radar de Solana, así que
+// arrancar en Ethereum obligaba a cambiar de red antes de ver nada relacionado.
+// Las demás cadenas siguen a un clic.
+export const DEFAULT_SELECTED = ['solana'];
 
 // La clave de CoinGecko NO vive aqui ni en ningun archivo del navegador: la pone
 // serve.py desde la variable de entorno CG_PRO_KEY al reenviar a /cg/... (ver README).

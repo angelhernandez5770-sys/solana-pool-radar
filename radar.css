@@ -1,10 +1,6 @@
 /* Solana Pool Radar — se apoya en styles.css y solo añade lo propio de esta vista. */
 
-.ghost-btn {
-  background: var(--bg3); border: 1px solid var(--border); color: var(--muted);
-  border-radius: var(--radius); padding: 6px 12px; font-size: 12.5px; text-decoration: none;
-}
-.ghost-btn:hover { color: var(--text); border-color: var(--accent); }
+/* .ghost-btn vive en styles.css: lo usan las dos páginas para ir de una a otra. */
 
 /* ---- titular ---- */
 #verdict-bar { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
