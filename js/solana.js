@@ -10,7 +10,7 @@
 // de los pools de Solana y sin ella el APR no se puede calcular.
 
 import { fetchUniverse, fetchTokenInfo, fetchTopHolders, enrichWithLlama, SOL } from './cg.js';
-import { fetchTokenizedStockSymbols } from './api.js';
+import { fetchRwaSymbols, fetchLstSymbols } from './api.js';
 import { computeRisk } from './risk.js';
 import { fetchSolanaFees, aprFromFee, DEX_LEGIBLES } from './solfee.js';
 import { BLUE_CHIPS, stablePairKind } from './config.js';
@@ -23,8 +23,8 @@ const state = {
   search: '', minLiq: 50000,
   sortKey: 'volumeUsd1d', sortDir: -1,
   page: 1, pageSize: 25,
-  only: null,            // null | 'clean' | 'flagged' | 'stable' | 'blue' | 'meme' | 'stock'
-  stockSyms: null, memeSyms: null, symsState: null,
+  only: null,            // null | 'clean' | 'flagged' | 'stable' | 'blue' | 'meme' | 'rwa' | 'lst'
+  rwaSyms: null, memeSyms: null, lstSyms: null, symsState: null,
 };
 
 const ageDays = iso => (iso ? (Date.now() - new Date(iso).getTime()) / 86400e3 : null);
@@ -162,7 +162,8 @@ function visible() {
         break;
       }
       case 'meme':  if (!state.memeSyms || !tokens(p).some(s => state.memeSyms.has(String(s).toUpperCase()))) return false; break;
-      case 'stock': if (!state.stockSyms || !tokens(p).some(s => state.stockSyms.has(String(s).toUpperCase()))) return false; break;
+      case 'rwa':   if (!state.rwaSyms  || !tokens(p).some(s => state.rwaSyms.has(String(s).toUpperCase()))) return false; break;
+      case 'lst':   if (!state.lstSyms  || !tokens(p).some(s => state.lstSyms.has(String(s).toUpperCase()))) return false; break;
     }
     return true;
   }).sort((a, b) => {
@@ -204,7 +205,10 @@ function render() {
   const table = document.getElementById('pools-table');
   const note = document.getElementById('empty-note');
   table.style.display = all.length ? '' : 'none';
-  note.innerHTML = all.length ? '' : (state.pools.length ? '<div class="gt-pending">Ningún pool cumple esos filtros.</div>' : '');
+  // Los filtros por categoría necesitan bajarse antes la lista de símbolos de
+  // CoinGecko (varias llamadas). Sin este aviso la tabla se queda vacía sin
+  // explicación y parece que no hay ningún pool de esa clase.
+  note.innerHTML = all.length ? '' : (symsNote() || (state.pools.length ? '<div class="gt-pending">Ningún pool cumple esos filtros.</div>' : ''));
   document.getElementById('row-count').textContent = state.pools.length ? `${all.length} de ${state.pools.length} pools` : '';
   renderPagination(all.length);
   if (!all.length) return;
@@ -271,13 +275,27 @@ async function open(p) {
 
 // ---------- listas de símbolos (categorías de CoinGecko) ----------
 
+// Aviso mientras se baja (o si falla) la lista de símbolos de una categoría.
+const SYMS_CAT = {
+  rwa:  'activos del mundo real tokenizados',
+  meme: 'memecoins',
+  lst:  'SOL líquido stakeado',
+};
+
+function symsNote() {
+  const qué = SYMS_CAT[state.only];
+  if (!qué) return '';
+  if (state.symsState === 'loading') return `<div class="gt-pending">Cargando la lista de ${qué} de CoinGecko…</div>`;
+  if (state.symsState === 'error')   return `<div class="gt-pending">No se pudo cargar la lista de ${qué} de CoinGecko. Prueba otra vez.</div>`;
+  return '';
+}
+
 async function ensureSyms(kind) {
-  if (kind === 'stock' && state.stockSyms) return;
-  if (kind === 'meme' && state.memeSyms) return;
+  const campo = { rwa: 'rwaSyms', meme: 'memeSyms', lst: 'lstSyms' }[kind];
+  if (!campo || state[campo]) return;
   state.symsState = 'loading'; render();
   try {
-    if (kind === 'stock') state.stockSyms = await fetchTokenizedStockSymbols();
-    else state.memeSyms = await fetchMemeSymbols();
+    state[campo] = await ({ rwa: fetchRwaSymbols, meme: fetchMemeSymbols, lst: fetchLstSymbols })[kind]();
     state.symsState = 'ok';
   } catch { state.symsState = 'error'; }
   render();
@@ -312,7 +330,7 @@ document.querySelectorAll('[data-only]').forEach(btn => {
     const v = btn.dataset.only;
     state.only = state.only === v ? null : v;
     document.querySelectorAll('[data-only]').forEach(b => b.classList.toggle('active', b.dataset.only === state.only));
-    if (state.only === 'stock' || state.only === 'meme') await ensureSyms(state.only);
+    if (state.only) await ensureSyms(state.only);
     state.page = 1;
     render();
   };

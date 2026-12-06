@@ -34,7 +34,7 @@
     <label><input type="checkbox" id="no-outliers" checked> Excluir APY anómalos</label>
     <label><input type="checkbox" id="only-stable"> Solo stablecoins</label>
     <label><input type="checkbox" id="only-blue"> Solo blue chips</label>
-    <label title="Pools con al menos un token de las categorías de acciones tokenizadas de CoinGecko (acciones, pre-IPO y ETFs)"><input type="checkbox" id="only-stocks"> Solo acciones tokenizadas</label>
+    <label title="Pools con al menos un token de las categorías de RWA de CoinGecko: acciones, pre-IPO, ETFs y materias primas (oro, plata, uranio)"><input type="checkbox" id="only-stocks"> Solo RWAs</label>
     <label title="Añade los pools que DefiLlama no indexa, leídos de GeckoTerminal (los 200 de más volumen por red). Tarda ~1 min por red y su APR es estimado, sin histórico ni incentivos"><input type="checkbox" id="gt-complete"> Completar con GeckoTerminal</label>
     <button id="adv-btn" title="Rangos de APR, TVL, volumen y score">⚙ Filtros avanzados</button>
   </div>
@@ -101,6 +101,7 @@
   Esta herramienta es de apoyo al análisis y <b>no constituye asesoramiento financiero</b>. Verifica siempre direcciones y datos en el explorador de la red antes de invertir.
 </footer>
 
+<script type="module" src="js/stickyhead.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

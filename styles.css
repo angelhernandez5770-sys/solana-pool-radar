@@ -54,6 +54,8 @@ header {
 .chip.toggle-all { font-style: italic; }
 
 .filter-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* Sin esto la fila de botones queda pegada al buscador y parecen montados. */
+.filter-row + .filter-row { margin-top: 10px; }
 #search {
   flex: 1 1 260px; max-width: 380px;
   background: var(--bg3); border: 1px solid var(--border); color: var(--text);
@@ -132,12 +134,21 @@ header {
 .capital-row input[type=date] { width: 150px; }
 
 /* ---------- tabla ---------- */
-#table-wrap { padding: 0 20px 20px; overflow-x: auto; }
+/* OJO con poner overflow aquí: un ancestro con overflow distinto de visible se
+   convierte en el contenedor de referencia del `position: sticky` de la cabecera.
+   Como este div no tiene altura limitada, nunca hace scroll propio, así que la
+   cabecera se quedaba clavada 49px más abajo de su sitio en vez de pegarse al
+   header de la página — y por el hueco asomaban las filas de debajo (se veía el
+   borde de una píldora de veredicto sobre el texto de la cabecera).
+   Por eso el scroll horizontal solo se activa en pantallas donde la tabla no cabe. */
+#table-wrap { padding: 0 20px 20px; }
+@media (max-width: 1200px) { #table-wrap { overflow-x: auto; } }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 thead th {
   text-align: right; padding: 9px 8px; color: var(--muted); font-weight: 600;
   border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap;
-  position: sticky; top: 49px; background: var(--bg); z-index: 10;
+  /* la altura real del header la mide stickyhead.js: cambia si el texto se parte */
+  position: sticky; top: var(--header-h, 51px); background: var(--bg); z-index: 10;
 }
 thead th:first-child, thead th:nth-child(2), thead th:nth-child(3) { text-align: left; }
 thead th.sorted { color: var(--accent); }

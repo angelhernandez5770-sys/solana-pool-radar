@@ -1,5 +1,5 @@
 import { CHAINS, DEFAULT_SELECTED, chainByLlama, chainByKey, PAGE_SIZE, BLUE_CHIPS } from './config.js';
-import { fetchAllPools, matchAnyPool, gtClearPending, fetchGtUniverse, fetchTokenizedStockSymbols, fetchPoolChart } from './api.js';
+import { fetchAllPools, matchAnyPool, gtClearPending, fetchGtUniverse, fetchRwaSymbols, fetchPoolChart } from './api.js';
 import { fmtUsd, fmtPct, fmtDate, prettyProject, escapeHtml, signClass } from './format.js';
 import { computeReliability, apyRegularity, estFees24h, parseFeeMeta } from './metrics.js';
 import { openDetail } from './detail.js';
@@ -352,9 +352,9 @@ function renderSummary() {
 
 function stockFilterNote() {
   if (!state.onlyStocks) return '';
-  if (state.stockSymsState === 'loading') return '<span class="hidden-note"><span class="spinner"></span>Cargando la lista de acciones tokenizadas de CoinGecko…</span>';
-  if (state.stockSymsState === 'error') return '<span class="hidden-note">⚠ No se pudo cargar la lista de acciones tokenizadas de CoinGecko.</span>';
-  return state.stockSyms ? `<span class="hidden-note">Filtrando por ${state.stockSyms.size} tickers de acciones tokenizadas (CoinGecko): algún símbolo genérico puede colar un token que no lo sea</span>` : '';
+  if (state.stockSymsState === 'loading') return '<span class="hidden-note"><span class="spinner"></span>Cargando la lista de RWA de CoinGecko…</span>';
+  if (state.stockSymsState === 'error') return '<span class="hidden-note">⚠ No se pudo cargar la lista de RWA de CoinGecko.</span>';
+  return state.stockSyms ? `<span class="hidden-note">Filtrando por ${state.stockSyms.size} tickers de RWA (CoinGecko): algún símbolo genérico puede colar un token que no lo sea</span>` : '';
 }
 
 function gtUniverseNote() {
@@ -490,7 +490,7 @@ function bindControls() {
     state.onlyStocks = e.target.checked;
     if (state.onlyStocks && !state.stockSyms && state.stockSymsState !== 'loading') {
       state.stockSymsState = 'loading';
-      fetchTokenizedStockSymbols().then(syms => {
+      fetchRwaSymbols().then(syms => {
         state.stockSyms = syms;
         state.stockSymsState = 'ok';
         refresh();

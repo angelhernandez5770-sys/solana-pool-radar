@@ -8,7 +8,7 @@
 // serve.py quien reenvía a pro-api.coingecko.com añadiendo la cabecera con la clave,
 // que vive solo en la variable de entorno CG_PRO_KEY del servidor.
 
-import { GAS_RPC, GAS_UNITS_ROUNDTRIP, CG_STOCK_CATEGORIES, stablePairKind } from './config.js';
+import { GAS_RPC, GAS_UNITS_ROUNDTRIP, CG_RWA_CATEGORIES, CG_LST_CATEGORIES, stablePairKind } from './config.js';
 
 const LLAMA_POOLS = 'https://yields.llama.fi/pools';
 const LLAMA_CHART = 'https://yields.llama.fi/chart/';
@@ -102,16 +102,23 @@ export async function fetchUniV3FeeInfo(chainKey, address) {
   } catch { return out; }
 }
 
-// ---------- Acciones tokenizadas (símbolos según categorías de CoinGecko) ----------
+// ---------- RWA: activos del mundo real tokenizados (categorías de CoinGecko) ----------
 
 const CG_BASE = '/cg';
 
-export async function fetchTokenizedStockSymbols() {
-  const key = 'stocksyms:v1';
+// v2 en la clave: cambia al ampliar las categorías con materias primas, si no el
+// caché de 24 h seguiría sirviendo la lista vieja sin oro ni plata.
+export const fetchRwaSymbols = () => symbolsOfCategories('rwasyms:v2', CG_RWA_CATEGORIES);
+export const fetchLstSymbols = () => symbolsOfCategories('lstsyms:v1', CG_LST_CATEGORIES);
+
+async function symbolsOfCategories(key, cats) {
   const cached = cacheGet(key);
   if (cached) return new Set(cached);
   const syms = new Set();
-  for (const cat of CG_STOCK_CATEGORIES) {
+  // Las categorías van en paralelo y solo sus páginas en serie: encadenarlas todas
+  // costaba unos 30 s, y el usuario mira una tabla vacía mientras tanto. El plan
+  // Analyst aguanta de sobra cinco peticiones a la vez.
+  await Promise.all(cats.map(async cat => {
     for (let page = 1; page <= 3; page++) {
       let list;
       try {
@@ -124,9 +131,8 @@ export async function fetchTokenizedStockSymbols() {
       if (list.length < 250) break;
       await sleep(GT_SPACING_MS);
     }
-    await sleep(GT_SPACING_MS);
-  }
-  if (!syms.size) throw new Error('sin símbolos de acciones tokenizadas');
+  }));
+  if (!syms.size) throw new Error('sin símbolos para ' + key);
   cacheSet(key, [...syms], 24 * 3600e3);
   return syms;
 }

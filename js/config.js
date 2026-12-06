@@ -122,14 +122,31 @@ export function stablePairKind(symbols) {
   return ccys.every(c => c === ccys[0]) ? 'same' : 'cross';
 }
 
-// Categorías de CoinGecko que definen qué es una acción tokenizada. Se usa su
-// listado (no una lista escrita a mano) para que se mantenga solo al salir emisiones
-// nuevas: acciones, pre-IPO, ETFs y los tickers propios de Robinhood Chain.
-export const CG_STOCK_CATEGORIES = [
+// Categorías de CoinGecko que definen qué es un activo del mundo real tokenizado
+// (RWA). Se usa su listado, no una lista escrita a mano, para que se mantenga solo
+// al salir emisiones nuevas: acciones, pre-IPO, ETFs, los tickers propios de
+// Robinhood Chain y las materias primas (oro, plata, uranio…).
+//
+// 'tokenized-commodities' (37 tokens) ya contiene por completo 'tokenized-gold' (23)
+// y 'tokenized-silver' (7): comprobado contra la API, ninguno de los dos tiene un
+// símbolo fuera de ella, así que una sola llamada basta.
+//
+// NO se incluye 'real-world-assets-rwa' a propósito, aunque exista y sea la
+// categoría más obvia: sus 250 miembros son en su mayoría infraestructura del sector
+// (LINK, XLM…), no activos reales tokenizados. Meterla convertiría el filtro en
+// ruido: cualquier pool de LINK aparecería como RWA.
+// SOL líquido stakeado (jitoSOL, mSOL, JupSOL…). Para un proveedor de liquidez es
+// la categoría más útil que existe en Solana: son activos que siguen al precio de
+// SOL casi exactamente, así que el par apenas tiene pérdida impermanente y el rango
+// estrecho sí se justifica. Comprobado: 6 de los 500 pools con más volumen.
+export const CG_LST_CATEGORIES = ['liquid-staked-sol'];
+
+export const CG_RWA_CATEGORIES = [
   'tokenized-stock',
   'tokenized-pre-ipo-stocks',
   'tokenized-exchange-traded-funds-etfs',
   'robinhood-chain-stocks-ecosystem',
+  'tokenized-commodities',
 ];
 
 // Horizontes de las estrategias de rango (días)
