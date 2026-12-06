@@ -7,6 +7,12 @@ actually make, and what would it cost me?"*
 **Live:** https://solana-pool-radar.vercel.app
 **Track:** Analytics, Data & Media · Long Tail (Coingecko API × Superteam)
 
+**Scope:** the radar covers the 500 highest-volume Solana pools — where the money is.
+One click away (and one click back) sits the multi-chain analyzer this project grew from:
+~15,000 pools across 14 networks, same ranges, same impermanent-loss maths, same capital
+simulator. That is where pairs below the radar's cut live — tokenized gold on Solana, for
+instance, trades under $600K a day and never reaches the top 500.
+
 ---
 
 ## The finding it is built on
