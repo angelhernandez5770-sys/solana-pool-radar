@@ -25,7 +25,9 @@ One example sits in the top 10 by volume: a pool reporting **$502M of liquidity,
 24h volume and an $82B FDV**, with **revoked authorities and a passing gt_score from Coingecko
 itself** — so it clears every automated check. Its symbol is `ՍЅᎠТ`. That is not USDT: it is
 Armenian `Ս`, Cyrillic `Ѕ`, Cherokee `Ꭰ` and Cyrillic `Т`. A handful of holders own almost all of
-it, and the trades come from a handful of wallets. **Our verdict: 10/100, Avoid** — six days old.
+it, and the trades come from a handful of wallets. **Our verdict: 8/100, Avoid** — six days old.
+*(The score is recomputed live from the API every time the page loads, so it moves with the data —
+[see it now](https://solana-pool-radar.vercel.app/?pool=EDJdCNijPJwEL28mHWQteNDoRC1RfZG1iqB5XezW9bp7).)*
 
 ---
 
