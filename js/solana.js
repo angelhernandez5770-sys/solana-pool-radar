@@ -55,6 +55,10 @@ function aplicarFee(p, f) {
 
 async function load() {
   setBar('<div class="vb-loading"><span class="spinner"></span>Pidiendo a CoinGecko los pools de Solana con más volumen…</div>');
+  // Si se entra con un enlace a un pool, su ficha va por libre y en paralelo: el pool
+  // se pide suelto. Esperar a los 500 dejaría medio minuto de lista delante, y quien
+  // abre el enlace pensaría que no lleva a ningún sitio.
+  abrirPoolDeLaUrl().catch(() => {});
   try {
     const pools = await fetchUniverse({
       network: SOL, pages: 25,   // 500 pools: el megafiltro pagina hondo
@@ -63,9 +67,6 @@ async function load() {
     state.pools = pools;
     scoreAll(); render();
     document.getElementById('data-status').textContent = `${pools.length} pools · ${new Date().toLocaleTimeString('es-ES')}`;
-    // Si se ha entrado con un enlace a un pool concreto, se abre ya: esperar a las
-    // comisiones y a DefiLlama retrasaría la ficha medio minuto sin necesidad.
-    abrirPoolDeLaUrl().catch(() => {});
     // 1) la comisión real, leída del contrato de cada pool: es lo que permite
     // calcular el APR, porque CoinGecko no la publica en Solana
     try {
@@ -383,21 +384,21 @@ document.addEventListener('detail-closed', () => setUrlPool(null));
 async function abrirPoolDeLaUrl() {
   const addr = urlPool();
   if (!addr) return;
-  let p = state.pools.find(x => x.address === addr);
-  if (!p) {
-    // fuera del top 500: se pide suelto para que el enlace no se rompa
-    p = await fetchPoolByAddress(addr).catch(() => null);
-    if (!p) return;
-    p.fueraDelUniverso = true;
-    state.risk.set(p.pool, computeRisk({ pool: p, info: null, holders: null }));
-    // La comisión del contrato, igual que en la carga normal: sin esto el pool
-    // enlazado mostraría el APY de DefiLlama en vez del APR que calculamos aquí.
-    if (DEX_LEGIBLES.has(p.project)) {
-      const f = await fetchSolanaFees([p]).then(m => m.get(p.address)).catch(() => null);
-      if (f) aplicarFee(p, f);
-    }
-    await enrichWithLlama(p).catch(() => {});
-  }
+  // Siempre suelto, aunque el pool esté entre los 500: así la ficha no depende de que
+  // el universo haya terminado de cargar, y el enlace sigue valiendo cuando ese pool se
+  // cae del corte de volumen.
+  const p = await fetchPoolByAddress(addr).catch(() => null);
+  if (!p) { setUrlPool(null); return; }
+  state.risk.set(p.pool, computeRisk({ pool: p, info: null, holders: null }));
+  // La comisión del contrato y DefiLlama, en paralelo: sin la primera el pool mostraría
+  // el APY de DefiLlama en vez del APR que calculamos aquí, y sin la segunda no habría
+  // APY medio de 30 días ni gráfico histórico.
+  await Promise.all([
+    DEX_LEGIBLES.has(p.project)
+      ? fetchSolanaFees([p]).then(m => { const f = m.get(p.address); if (f) aplicarFee(p, f); }).catch(() => {})
+      : null,
+    enrichWithLlama(p).catch(() => {}),
+  ]);
   open(p);
 }
 

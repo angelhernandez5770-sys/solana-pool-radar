@@ -58,9 +58,6 @@ export async function openDetail(p, preMatch) {
         <div class="detail-sub" id="reliab-sub"></div>
       </div>
       <div class="head-actions">
-        ${new URLSearchParams(location.search).has('pool')
-          ? `<button class="copy-btn" data-copy="${escapeHtml(location.href)}" title="Copia el enlace a esta ficha. Quien lo abra entra directamente en este pool, sin tener que buscarlo">🔗 Copiar enlace</button>`
-          : ''}
         <button class="copy-btn" id="compare-btn" title="Ver todos los pools de este mismo par, en todas las redes cargadas">⇄ Comparar este par</button>
         <button class="close-btn" id="detail-close" title="Cerrar (Esc)">✕</button>
       </div>
@@ -524,11 +521,8 @@ function renderAddresses(D, ch) {
           target="_blank" rel="noopener"
           title="Abre este pool concreto en ${escapeHtml(dep.label)}, listo para depositar. Conectas tu cartera allí: aquí no se firma nada.">Abrir en ${escapeHtml(dep.label)} ↗</a></span>
       </div>`);
-    // El enlace, a la vista y no solo detrás de un botón: así se entiende para qué
-    // sirve, se puede seleccionar a mano y se ve que lleva a este pool y no a la lista.
-    if (new URLSearchParams(location.search).has('pool')) {
-      rows.push(row('Enlace a esta ficha', location.href));
-    }
+    // El enlace a esta ficha no se pinta: ya está en la barra de direcciones, y quien
+    // está mirando el pool no necesita que se lo repitan. Sirve para pasárselo a otro.
     rows.push(row('Pool', gt.address));
     if (gt.baseToken) rows.push(row(`Token ${escapeHtml(gt.baseToken.symbol)}`, gt.baseToken.address));
     if (gt.quoteToken) rows.push(row(`Token ${escapeHtml(gt.quoteToken.symbol)}`, gt.quoteToken.address));
