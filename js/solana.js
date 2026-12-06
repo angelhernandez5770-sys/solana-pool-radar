@@ -123,7 +123,7 @@ const COLS = [
   { key: 'symbol', label: 'Pool', sortable: true },
   { key: 'project', label: 'DEX', sortable: true },
   { key: 'feePct', label: 'Comisión', sortable: true, tip: 'Lo que paga quien intercambia en este pool, leído de su cuenta en la cadena. Debajo, la parte que se queda el protocolo: esa el proveedor de liquidez no la cobra' },
-  { key: 'apy', label: 'APR', sortable: true, tip: 'APY total que publica DefiLlama. En blanco si no indexa el pool: CoinGecko no da la comisión de Solana y sin ella el APR no se puede calcular' },
+  { key: 'apy', label: 'APR', sortable: true, tip: 'Volumen 24h × comisión × 365 / liquidez, descontada la parte que se queda el protocolo: lo que cobraría el proveedor de liquidez. La comisión se lee de la cuenta del pool en la cadena, porque CoinGecko no la publica en Solana. En blanco cuando no sabemos leer el formato de cuenta de ese DEX' },
   { key: 'apyMean30d', label: 'APR 30d', sortable: true, tip: 'APY medio de los últimos 30 días: dice si el rendimiento es estable' },
   { key: 'tvlUsd', label: 'Liquidez', sortable: true },
   { key: 'volumeUsd1d', label: 'Vol 24h', sortable: true },
