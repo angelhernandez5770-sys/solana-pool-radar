@@ -223,8 +223,11 @@ export async function llamaOnlyPools(usados) {
 }
 
 // Símbolos de una categoría de CoinGecko (memecoins, acciones tokenizadas…).
-export async function fetchCgMarkets(category, page = 1) {
-  const r = await fetch(`/cg/coins/markets?vs_currency=usd&category=${encodeURIComponent(category)}&per_page=250&page=${page}`,
+export async function fetchCgMarkets(category, page = 1, ids = null) {
+  const filtro = ids?.length
+    ? `ids=${encodeURIComponent(ids.join(','))}`
+    : `category=${encodeURIComponent(category)}`;
+  const r = await fetch(`/cg/coins/markets?vs_currency=usd&${filtro}&per_page=250&page=${page}`,
     { headers: { accept: 'application/json' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();

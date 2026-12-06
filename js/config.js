@@ -138,6 +138,22 @@ export function stablePairKind(symbols) {
 // categoría más obvia: sus 250 miembros son en su mayoría infraestructura del sector
 // (LINK, XLM…), no activos reales tokenizados. Meterla convertiría el filtro en
 // ruido: cualquier pool de LINK aparecería como RWA.
+// Envoltorios 1:1 cuyo market cap propio engaña, y el activo del que hay que tomarlo.
+//
+// El token base de "SOL / USDC" en Solana es WSOL, cuyo coingecko_coin_id es
+// 'wrapped-solana' y cuyo market cap son los ~$800M de SOL envuelto en circulación,
+// no los ~$35B de SOL. Como la API lo devuelve con el símbolo "SOL", en la tabla el
+// activo más grande de la cadena parecía un token mediano. El WETH de Wormhole es
+// peor: su market cap es literalmente 0 y salía "$0".
+//
+// Solo van aquí los envoltorios 1:1. cbBTC NO está: tiene capitalización propia real
+// (~$4,6B) y su cifra es correcta, sustituirla por la de bitcoin sería el error
+// contrario.
+export const WRAPPED_UNDERLYING = {
+  So11111111111111111111111111111111111111112: { coin: 'solana',   label: 'SOL' },
+  '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs': { coin: 'ethereum', label: 'ETH' },
+};
+
 // SOL líquido stakeado (jitoSOL, mSOL, JupSOL…). Para un proveedor de liquidez es
 // la categoría más útil que existe en Solana: son activos que siguen al precio de
 // SOL casi exactamente, así que el par apenas tiene pérdida impermanente y el rango

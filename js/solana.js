@@ -13,7 +13,7 @@ import { fetchUniverse, fetchTokenInfo, fetchTopHolders, enrichWithLlama, SOL } 
 import { fetchRwaSymbols, fetchLstSymbols } from './api.js';
 import { computeRisk } from './risk.js';
 import { fetchSolanaFees, aprFromFee, DEX_LEGIBLES } from './solfee.js';
-import { BLUE_CHIPS, stablePairKind } from './config.js';
+import { BLUE_CHIPS, stablePairKind, WRAPPED_UNDERLYING } from './config.js';
 import { openDetail } from './detail.js';
 import { fmtUsd, fmtPct, escapeHtml } from './format.js';
 import { estFees24h } from './metrics.js';
@@ -71,6 +71,8 @@ async function load() {
       scoreAll(); render();
     } catch { /* sin comisiones on-chain seguimos con lo que haya */ }
 
+    await fixWrappedMcaps(pools).catch(() => {});
+
     // 2) DefiLlama, para los que indexa: aporta el APY medio de 30 días y el
     // histórico diario de la gráfica, que la cadena no puede dar
     for (const p of pools) await enrichWithLlama(p).catch(() => {});
@@ -114,7 +116,51 @@ function renderVerdictBar() {
       <span><b>${base.filter(p => (p.tvlUsd ?? 0) < 50000).length}</b> no llegan a $50K de liquidez</span>
       <span><b>${all.filter(p => p.apy != null).length}</b> con APR verificable</span>
       <span class="muted">universo: ${all.length} pools, todos de la API de CoinGecko</span>
-    </div>`);
+    </div>
+    ${filtroNota(all.length)}`);
+}
+
+// El titular cuenta sobre los 500 del universo y la tabla viene filtrada por
+// liquidez desde el primer momento, así que "345 de los 500" y "206 de 500" se leían
+// seguidos y parecían contradecirse. Esto dice en una línea por qué no cuadran.
+const NOMBRE_FILTRO = {
+  clean: 'sin señales de alarma', flagged: 'con alguna señal', stable: 'pares de stablecoins',
+  blue: 'blue chips', meme: 'memecoins', rwa: 'RWA', lst: 'SOL stakeado',
+};
+
+function filtroNota(total) {
+  const viendo = visible().length;
+  if (viendo === total) return '';
+  const motivos = [];
+  if (state.minLiq) motivos.push(`liquidez ≥ ${fmtUsd(state.minLiq)}`);
+  if (NOMBRE_FILTRO[state.only]) motivos.push(NOMBRE_FILTRO[state.only]);
+  if (state.search) motivos.push(`búsqueda «${escapeHtml(state.search)}»`);
+  return `<div class="vb-filtro muted">La tabla de abajo muestra <b>${viendo}</b> de esos ${total}${
+    motivos.length ? ': el resto no pasa los filtros que tienes puestos (' + motivos.join(', ') + ')' : ''}</div>`;
+}
+
+// Sustituye el market cap de los envoltorios por el del activo que representan.
+// Una sola llamada a /coins/markets, y solo para los que aparecen en el universo.
+async function fixWrappedMcaps(pools) {
+  const usados = new Map();   // coin id -> pools que lo usan como token base
+  for (const p of pools) {
+    const w = WRAPPED_UNDERLYING[p.baseToken?.address];
+    if (!w) continue;
+    if (!usados.has(w.coin)) usados.set(w.coin, []);
+    usados.get(w.coin).push(p);
+  }
+  if (!usados.size) return;
+  const { fetchCgMarkets } = await import('./cg.js');
+  const lista = await fetchCgMarkets(null, 1, [...usados.keys()]);
+  if (!Array.isArray(lista)) return;
+  for (const c of lista) {
+    if (!(c?.market_cap > 0)) continue;
+    (usados.get(c.id) || []).forEach(p => {
+      p.mcap = c.market_cap;
+      p.mcapDeSubyacente = WRAPPED_UNDERLYING[p.baseToken.address].label;
+    });
+  }
+  render();
 }
 
 // ---------- tabla ----------
@@ -124,16 +170,24 @@ const COLS = [
   { key: 'project', label: 'DEX', sortable: true },
   { key: 'feePct', label: 'Comisión', sortable: true, tip: 'Lo que paga quien intercambia en este pool, leído de su cuenta en la cadena. Debajo, la parte que se queda el protocolo: esa el proveedor de liquidez no la cobra' },
   { key: 'apy', label: 'APR', sortable: true, tip: 'Volumen 24h × comisión × 365 / liquidez, descontada la parte que se queda el protocolo: lo que cobraría el proveedor de liquidez. La comisión se lee de la cuenta del pool en la cadena, porque CoinGecko no la publica en Solana. En blanco cuando no sabemos leer el formato de cuenta de ese DEX' },
-  { key: 'apyMean30d', label: 'APR 30d', sortable: true, tip: 'APY medio de los últimos 30 días: dice si el rendimiento es estable' },
+  { key: 'apyMean30d', label: 'APR 30d', sortable: true, tip: 'APY medio de los últimos 30 días: dice si el rendimiento de hoy es estable o un pico. Viene de DefiLlama, que no indexa todos los pools de Solana, así que falta en bastantes' },
   { key: 'tvlUsd', label: 'Liquidez', sortable: true },
   { key: 'volumeUsd1d', label: 'Vol 24h', sortable: true },
-  { key: 'volumeUsd7d', label: 'Vol 7d', sortable: true },
+  { key: 'volumeUsd7d', label: 'Vol 7d', sortable: true, tip: 'Volumen de los últimos 7 días: dice si el de hoy es sostenido o puntual. CoinGecko no lo publica en el listado (solo hasta 24 h), así que viene de DefiLlama y falta en los pools que no indexa' },
   { key: 'fees', label: 'Fees 24h', sortable: true, tip: 'Volumen × comisión, o TVL × APY base / 365' },
   { key: 'rot', label: 'Rotación', sortable: true, tip: 'Volumen 24h dividido entre la liquidez. Por encima de 50× es volumen desproporcionado' },
-  { key: 'mcap', label: 'MCap', sortable: true, tip: 'Market cap del token base; si no está verificado, FDV' },
+  { key: 'mcap', label: 'MCap', sortable: true, tip: 'Market cap del token base; si no está verificado, FDV. En los envoltorios (WSOL, WETH) se muestra la del activo subyacente: la del token envuelto solo mide cuánto hay envuelto en esta cadena y hace parecer pequeño a un activo grande' },
   { key: 'created', label: 'Edad', sortable: true },
   { key: 'risk', label: 'Veredicto', sortable: true, tip: 'Veredicto de seguridad 0-100: contrato, holders, actividad y antigüedad' },
 ];
+
+// Hueco de un dato que solo tiene DefiLlama. Antes que un guión mudo, que parece un
+// fallo nuestro, el guión explica de qué depende y que falta, no que sea cero.
+const SIN_LLAMA = {
+  vol7d: 'DefiLlama no indexa este pool, y es la única fuente del volumen de 7 días: el listado de CoinGecko no pasa de 24 h. El dato falta, no es cero.',
+  apr30d: 'DefiLlama no indexa este pool, y es la única fuente de la media de 30 días: hace falta histórico diario, que el listado de CoinGecko no da. El dato falta, no es cero.',
+};
+const sinLlama = clave => `<span class="muted" title="${SIN_LLAMA[clave]}">—</span>`;
 
 // Comisión del pool: lo que paga quien intercambia, y qué parte se queda el
 // protocolo. Ese recorte es la diferencia entre el APR que publica cualquier
@@ -264,13 +318,15 @@ function render() {
       <td>${escapeHtml(prettyDex(p.project))}</td>
       <td>${feeCell(p)}</td>
       <td>${p.apy != null ? `<span class="apy-main">${fmtPct(p.apy)}</span>` : '<span class="muted" title="DefiLlama no indexa este pool">—</span>'}</td>
-      <td>${fmtPct(p.apyMean30d)}</td>
+      <td>${p.apyMean30d != null ? fmtPct(p.apyMean30d) : sinLlama('apr30d')}</td>
       <td class="${(p.tvlUsd ?? 0) < 50000 ? 'neg' : ''}">${fmtUsd(p.tvlUsd)}</td>
       <td>${fmtUsd(p.volumeUsd1d)}</td>
-      <td>${fmtUsd(p.volumeUsd7d)}</td>
+      <td>${p.volumeUsd7d != null ? fmtUsd(p.volumeUsd7d) : sinLlama('vol7d')}</td>
       <td>${fmtUsd(fees)}</td>
       <td class="${rot > 50 ? 'neg' : ''}">${rot == null ? '—' : rot > 1000 ? Math.round(rot).toLocaleString('es-ES') + '×' : rot.toFixed(1) + '×'}</td>
-      <td>${fmtUsd(p.mcap ?? p.fdv)}${p.mcap == null && p.fdv != null ? '<span class="muted"> FDV</span>' : ''}</td>
+      <td>${fmtUsd(p.mcap ?? p.fdv)}${p.mcapDeSubyacente
+        ? `<span class="muted" title="Es un envoltorio: se muestra la capitalización de ${p.mcapDeSubyacente}, no la del token envuelto, que solo mide cuánto hay envuelto en esta cadena"> de ${p.mcapDeSubyacente}</span>`
+        : (p.mcap == null && p.fdv != null ? '<span class="muted"> FDV</span>' : '')}</td>
       <td class="${(ageDays(p.createdAt) ?? 999) < 7 ? 'neg' : ''}">${fmtAgeShort(p.createdAt)}</td>
       <td>${pill(r, p.riskPartial && !p.tokenInfo)}</td>`;
     tr.onclick = () => open(p);

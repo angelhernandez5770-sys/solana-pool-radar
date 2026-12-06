@@ -106,13 +106,13 @@ export async function openDetail(p, preMatch) {
     <div class="range-notes" id="gas-source" style="margin-top:0;border-top:none;padding-top:0">Leyendo el precio del gas actual de la red…</div>
     <div class="ranges-grid" id="ranges-grid"><div class="gt-pending">Pendiente del histórico de precio…</div></div>
 
-    <div class="section-title">Probar un rango a medida <span class="hint">escribe mín y máx y verás cuánto cobrarías con ese rango, antes de abrir la posición</span></div>
+    <div class="section-title">Probar un rango a medida <span class="hint">escribe mín y máx y verás cuánto cobrarías con ese rango, antes de abrir la posición · usa el mismo capital que has puesto arriba</span></div>
     <div class="capital-row" id="save-pos-row">
       <label>Mín <input type="number" id="pos-low" step="any" placeholder="precio mínimo"></label>
       <label>Máx <input type="number" id="pos-high" step="any" placeholder="precio máximo"></label>
       <label>Entrada <input type="date" id="pos-date"></label>
       <button id="pos-save" class="copy-btn">Guardar como posición</button>
-      <span class="hint" id="pos-save-msg">rellena el capital de arriba; los precios se prerrellenan con el rango seleccionado</span>
+      <span class="hint" id="pos-save-msg">los precios se prerrellenan con el rango que tengas seleccionado arriba</span>
     </div>
     <div id="custom-sim"></div>
 
@@ -139,14 +139,19 @@ export async function openDetail(p, preMatch) {
   renderReliability(D);
   renderRiskBox(D);
 
+  // El capital y el gas alimentan DOS sitios: las tres tarjetas de rango y la
+  // simulación del rango a medida. Antes solo se repintaban las tarjetas, así que
+  // quien escribía el capital veía los dólares arriba y abajo seguía leyendo solo
+  // porcentajes, como si el rango a medida ignorase la cifra.
   ov.querySelector('#cap-input').addEventListener('input', e => {
     const v = parseFloat(e.target.value);
     capitalUsd = v > 0 ? v : null;
     if (D.ranges) renderRanges(D);
+    D.simulate?.();
   });
   const gasInput = ov.querySelector('#gas-input');
   let gasEdited = false;
-  gasInput.addEventListener('input', () => { gasEdited = true; if (D.ranges) renderRanges(D); });
+  gasInput.addEventListener('input', () => { gasEdited = true; if (D.ranges) renderRanges(D); D.simulate?.(); });
   const gasSrc = ov.querySelector('#gas-source');
   const gasManual = why => {
     gasInput.placeholder = 'introdúcelo';
@@ -160,10 +165,12 @@ export async function openDetail(p, preMatch) {
     if (g.fixed) {
       gasSrc.textContent = `Comisión real: ${g.label} × ${nativeTxt} = $${gasInput.value}. El depósito de rent de las cuentas de la posición se recupera al cerrar; no incluye rebalanceos.`;
       if (D.ranges) renderRanges(D);
+      D.simulate?.();
       return;
     }
     gasSrc.textContent = `Gas real ahora: ${g.gwei.toPrecision(3)} gwei × ${Math.round(g.units / 1000)}k gas (abrir + cerrar, medido en txs reales) × ${g.nativeSymbol} $${g.nativePrice.toLocaleString('en-US', { maximumFractionDigits: 4 })} = $${gasInput.value}. No incluye stake/unstake en gauge ni rebalanceos; en L2 no incluye la pequeña tarifa de datos en L1.`;
     if (D.ranges) renderRanges(D);
+    D.simulate?.();
   }).catch(() => { if (token === detailToken) gasManual('No se pudo leer el gas de la red.'); });
 
   // tabs de periodo
