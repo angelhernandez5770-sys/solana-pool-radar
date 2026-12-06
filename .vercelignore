@@ -1,0 +1,11 @@
+# NUNCA subir la clave al despliegue: en Vercel va como variable de entorno.
+.env
+.env.*
+!.env.example
+
+# solo para desarrollo local
+serve.py
+__pycache__/
+*.pyc
+ABRIR-DASHBOARD.bat
+ABRIR-HACKATHON.bat

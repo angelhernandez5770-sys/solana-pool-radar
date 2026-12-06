@@ -1,0 +1,17 @@
+# Secretos: nunca al repositorio. El orden importa, la ultima regla manda,
+# por eso la excepcion de .env.example va despues del patron que lo ignoraria.
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel
+
+# Python
+__pycache__/
+*.pyc
+
+.DS_Store
+
+# Nota interna sobre el otro proyecto: no se publica
+MEJORAS-PARA-EL-ORIGINAL.md

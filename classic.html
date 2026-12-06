@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LP Analyzer — Análisis de Liquidity Pools DeFi</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="brand">⬡ LP Analyzer <span class="sub">análisis profesional de liquidity pools</span></div>
+  <div class="header-right">
+    <span id="data-status"></span>
+    <button id="positions-btn" title="Seguimiento de tus posiciones LP abiertas: dentro o fuera de rango, comisiones acumuladas e IL real">📌 Posiciones</button>
+    <button id="refresh-btn" title="Recargar datos de DefiLlama">↻ Actualizar</button>
+  </div>
+</header>
+
+<section id="controls">
+  <div id="chain-chips"></div>
+  <div class="filter-row">
+    <input id="search" type="text" placeholder="Buscar par de tokens (ej: ETH USDC, SOL-USDT)…" autocomplete="off">
+    <select id="dex-filter"><option value="">Todos los DEX</option></select>
+    <select id="tvl-min">
+      <option value="10000">TVL ≥ $10K</option>
+      <option value="100000" selected>TVL ≥ $100K</option>
+      <option value="1000000">TVL ≥ $1M</option>
+      <option value="10000000">TVL ≥ $10M</option>
+      <option value="0">Sin mínimo de TVL</option>
+    </select>
+    <label><input type="checkbox" id="only-lp" checked> Solo pools LP (par de tokens)</label>
+    <label><input type="checkbox" id="no-outliers" checked> Excluir APY anómalos</label>
+    <label><input type="checkbox" id="only-stable"> Solo stablecoins</label>
+    <label><input type="checkbox" id="only-blue"> Solo blue chips</label>
+    <label title="Pools con al menos un token de las categorías de acciones tokenizadas de CoinGecko (acciones, pre-IPO y ETFs)"><input type="checkbox" id="only-stocks"> Solo acciones tokenizadas</label>
+    <label title="Añade los pools que DefiLlama no indexa, leídos de GeckoTerminal (los 200 de más volumen por red). Tarda ~1 min por red y su APR es estimado, sin histórico ni incentivos"><input type="checkbox" id="gt-complete"> Completar con GeckoTerminal</label>
+    <button id="adv-btn" title="Rangos de APR, TVL, volumen y score">⚙ Filtros avanzados</button>
+  </div>
+</section>
+
+<div id="adv-overlay" class="hidden">
+  <div class="adv-panel">
+    <div class="adv-head">
+      <b>Filtros avanzados</b>
+      <button class="close-btn" id="adv-close" title="Cerrar (Esc)">✕</button>
+    </div>
+    <div class="adv-grid">
+      <div class="adv-field">
+        <label>APR (%)</label>
+        <div><input type="number" id="adv-apr-min" placeholder="0" min="0"> <span>–</span> <input type="number" id="adv-apr-max" placeholder="∞" min="0"></div>
+      </div>
+      <div class="adv-field">
+        <label>TVL ($)</label>
+        <div><input type="number" id="adv-tvl-min" placeholder="0" min="0"> <span>–</span> <input type="number" id="adv-tvl-max" placeholder="∞" min="0"></div>
+      </div>
+      <div class="adv-field">
+        <label>Volumen 24h ($)</label>
+        <div><input type="number" id="adv-vol-min" placeholder="0" min="0"> <span>–</span> <input type="number" id="adv-vol-max" placeholder="∞" min="0"></div>
+      </div>
+      <div class="adv-field">
+        <label>Fees 24h ($)</label>
+        <div><input type="number" id="adv-fees-min" placeholder="0" min="0"> <span>–</span> <input type="number" id="adv-fees-max" placeholder="∞" min="0"></div>
+      </div>
+      <div class="adv-field">
+        <label>Market cap ($) <span class="hint-sm">solo pools con dato</span></label>
+        <div><input type="number" id="adv-mcap-min" placeholder="0" min="0"> <span>–</span> <input type="number" id="adv-mcap-max" placeholder="∞" min="0"></div>
+      </div>
+      <div class="adv-field">
+        <label>Fiabilidad mínima (0-100)</label>
+        <div><input type="number" id="adv-score-min" placeholder="0" min="0" max="100"></div>
+      </div>
+    </div>
+    <div class="adv-actions">
+      <button id="adv-clear">Limpiar</button>
+      <button id="adv-apply" class="primary">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<section id="summary-bar"></section>
+
+<section id="table-wrap">
+  <div id="loading-banner"><span class="spinner"></span>Cargando universo de pools desde DefiLlama…</div>
+  <table id="pools-table" style="display:none">
+    <thead></thead>
+    <tbody></tbody>
+  </table>
+  <div id="pagination"></div>
+</section>
+
+<div id="detail-overlay" class="hidden"></div>
+<div id="positions-overlay" class="hidden"></div>
+<div id="compare-overlay" class="hidden"></div>
+
+<footer>
+  <b>Fuentes:</b> DefiLlama Yields (APY, TVL, volumen, histórico) · GeckoTerminal (direcciones, fee tier, market cap, fecha de creación, OHLCV de precio) · DexScreener (fallback de direcciones, market cap y fecha de creación).
+  Fecha de creación y market cap se completan en segundo plano (API pública con límite de peticiones).
+  Las fees diarias se estiman como TVL × APY base / 365 cuando el protocolo no las publica directamente.<br>
+  Esta herramienta es de apoyo al análisis y <b>no constituye asesoramiento financiero</b>. Verifica siempre direcciones y datos en el explorador de la red antes de invertir.
+</footer>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

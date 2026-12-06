@@ -1,0 +1,10 @@
+{
+  "name": "solana-pool-radar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "El ranking de pools de Solana por volumen, pasado por un filtro de riesgo. Datos de la API de CoinGecko (plan Analyst).",
+  "scripts": {
+    "dev": "python serve.py"
+  }
+}

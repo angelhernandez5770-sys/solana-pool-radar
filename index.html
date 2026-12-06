@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solana Pool Radar — análisis y decisión para proveedores de liquidez</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="radar.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="brand">◎ Solana Pool Radar <span class="sub">análisis y decisión para proveedores de liquidez</span></div>
+  <div class="header-right">
+    <span id="data-status"></span>
+    <a class="ghost-btn" href="classic.html" title="El analizador multicadena completo: APR histórico, rangos sugeridos, IL y seguimiento de posiciones">Analizador LP ↗</a>
+    <button id="reload-btn" title="Volver a pedir los datos a CoinGecko">↻ Actualizar</button>
+  </div>
+</header>
+
+<section id="verdict-bar">
+  <div class="vb-loading"><span class="spinner"></span>Pidiendo a CoinGecko los pools de Solana con más volumen…</div>
+</section>
+
+<section id="controls">
+  <div class="filter-row">
+    <input id="search" type="text" placeholder="Buscar token o par (ej: SOL, USDC, BONK)…" autocomplete="off">
+    <select id="min-liq">
+      <option value="0">Sin mínimo de liquidez</option>
+      <option value="10000">Liquidez ≥ $10K</option>
+      <option value="50000" selected>Liquidez ≥ $50K</option>
+      <option value="250000">Liquidez ≥ $250K</option>
+      <option value="1000000">Liquidez ≥ $1M</option>
+    </select>
+    <span id="row-count" class="hint"></span>
+  </div>
+  <div class="filter-row">
+    <button class="chip-btn" data-only="clean" title="Solo los que no tienen ninguna señal de alarma">✓ Sin señales</button>
+    <button class="chip-btn" data-only="flagged" title="Solo los que tienen alguna señal: para ver qué hay que evitar">⚠ Con señales</button>
+    <button class="chip-btn" data-only="stable" title="Pares de stablecoins: impermanent loss mínimo">Stables</button>
+    <button class="chip-btn" data-only="blue" title="Pares formados solo por activos de primer nivel">Blue chips</button>
+    <button class="chip-btn" data-only="meme" title="Pares con algún token de las categorías de memecoins de CoinGecko">Memecoins</button>
+    <button class="chip-btn" data-only="stock" title="Pares con alguna acción tokenizada, pre-IPO o ETF según las categorías de CoinGecko">Acciones tokenizadas</button>
+  </div>
+</section>
+
+<section id="table-wrap">
+  <table id="pools-table" style="display:none">
+    <thead></thead>
+    <tbody></tbody>
+  </table>
+  <div id="empty-note"></div>
+  <div id="pagination"></div>
+</section>
+
+<div id="detail-overlay" class="hidden"></div>
+<div id="positions-overlay" class="hidden"></div>
+<div id="compare-overlay" class="hidden"></div>
+
+<footer>
+  <b>Datos:</b> API de CoinGecko (plan Analyst) — megafiltro on-chain para el listado, ficha de token para las autoridades del contrato y top holders para la concentración.
+  La clave vive solo en el servidor; el navegador nunca la ve.<br>
+  El veredicto <b>sirve para descartar, no para decidir</b>: señala patrones comprobables (autoridades activas, volumen incompatible con la liquidez, suplantación de nombre, concentración).
+  Que un pool no tenga señales <b>no lo convierte en una buena inversión</b>, y puede haber falsos positivos.
+  Esto es apoyo al análisis y <b>no es asesoramiento financiero</b>.
+</footer>
+
+<script type="module" src="js/solana.js"></script>
+</body>
+</html>

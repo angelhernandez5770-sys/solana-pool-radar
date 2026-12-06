@@ -1,0 +1,321 @@
+// Solana Pool Radar: plataforma de análisis para proveedores de liquidez.
+//
+// Tres capas, en este orden:
+//   1. ¿Es seguro?        veredicto de riesgo (CoinGecko Analyst: contrato, holders)
+//   2. ¿Gana dinero?      actividad real, APR y su histórico
+//   3. ¿Cuánto ganaría yo? rangos sugeridos, impermanent loss y capital
+//
+// El universo, el riesgo y el precio salen de CoinGecko. DefiLlama solo aporta el
+// APY histórico de los pools que indexa, porque CoinGecko no publica la comisión
+// de los pools de Solana y sin ella el APR no se puede calcular.
+
+import { fetchUniverse, fetchTokenInfo, fetchTopHolders, enrichWithLlama, SOL } from './cg.js';
+import { fetchTokenizedStockSymbols } from './api.js';
+import { computeRisk } from './risk.js';
+import { fetchSolanaFees, aprFromFee, DEX_LEGIBLES } from './solfee.js';
+import { BLUE_CHIPS, stablePairKind } from './config.js';
+import { openDetail } from './detail.js';
+import { fmtUsd, fmtPct, escapeHtml } from './format.js';
+import { estFees24h } from './metrics.js';
+
+const state = {
+  pools: [], risk: new Map(),
+  search: '', minLiq: 50000,
+  sortKey: 'volumeUsd1d', sortDir: -1,
+  page: 1, pageSize: 25,
+  only: null,            // null | 'clean' | 'flagged' | 'stable' | 'blue' | 'meme' | 'stock'
+  stockSyms: null, memeSyms: null, symsState: null,
+};
+
+const ageDays = iso => (iso ? (Date.now() - new Date(iso).getTime()) / 86400e3 : null);
+const fmtAgeShort = iso => {
+  const d = ageDays(iso);
+  if (d == null) return '—';
+  if (d < 1) return Math.round(d * 24) + ' h';
+  if (d < 60) return Math.round(d) + ' d';
+  return Math.round(d / 30) + ' m';
+};
+const rotation = p => (p.tvlUsd > 0 && p.volumeUsd1d != null ? p.volumeUsd1d / p.tvlUsd : null);
+const riskOf = p => state.risk.get(p.pool);
+const tokens = p => [p.baseToken?.symbol, p.quoteToken?.symbol].filter(Boolean);
+
+// ---------- carga ----------
+
+async function load() {
+  setBar('<div class="vb-loading"><span class="spinner"></span>Pidiendo a CoinGecko los pools de Solana con más volumen…</div>');
+  try {
+    const pools = await fetchUniverse({
+      network: SOL, pages: 25,   // 500 pools: el megafiltro pagina hondo
+      onPage: list => { state.pools = list.slice(); scoreAll(); render(); },
+    });
+    state.pools = pools;
+    scoreAll(); render();
+    document.getElementById('data-status').textContent = `${pools.length} pools · ${new Date().toLocaleTimeString('es-ES')}`;
+    // 1) la comisión real, leída del contrato de cada pool: es lo que permite
+    // calcular el APR, porque CoinGecko no la publica en Solana
+    try {
+      // solo se consultan los pools cuyo DEX sabemos leer: el RPC público admite
+      // 10 cuentas por llamada y no tiene sentido gastarlas en formatos desconocidos
+      const fees = await fetchSolanaFees(pools.filter(p => DEX_LEGIBLES.has(p.project)));
+      pools.forEach(p => {
+        const f = fees.get(p.address);
+        if (!f) return;
+        p.feePct = f.feePct;
+        p.poolMeta = f.feePct + '%';
+        p.protocolPct = f.protocolPct;
+        p.lpShare = f.lpShare;
+        p.aprOnchain = aprFromFee(p, f);
+        if (p.aprOnchain != null) { p.apyBase = p.aprOnchain; p.apy = p.aprOnchain; }
+      });
+      scoreAll(); render();
+    } catch { /* sin comisiones on-chain seguimos con lo que haya */ }
+
+    // 2) DefiLlama, para los que indexa: aporta el APY medio de 30 días y el
+    // histórico diario de la gráfica, que la cadena no puede dar
+    for (const p of pools) await enrichWithLlama(p).catch(() => {});
+    scoreAll(); render();
+
+    // El universo es 100% CoinGecko a propósito: es la API del hackathon y así el
+    // listado, el riesgo y el precio salen de una sola fuente. DefiLlama NO aporta
+    // pools, solo rellena el APY de los que ya están aquí, porque CoinGecko no
+    // publica la comisión de los pools de Solana y sin ella el APR no existe.
+  } catch (e) {
+    setBar(`<div class="vb-loading"><span class="neg">⚠ No se pudieron cargar los pools (${escapeHtml(e.message)}).</span></div>`);
+  }
+}
+
+const setBar = html => { document.getElementById('verdict-bar').innerHTML = html; };
+const scoreAll = () => state.pools.forEach(p => {
+  const r = computeRisk({ pool: p, info: p.tokenInfo || null, holders: p.holders || null });
+  state.risk.set(p.pool, r);
+  p.risk = r;
+});
+
+// ---------- titular ----------
+
+function renderVerdictBar() {
+  const all = state.pools;
+  if (!all.length) return;
+  // El titular se calcula SOLO sobre los pools que trae el megafiltro de CoinGecko
+  // (los de más volumen), que son los que tienen el veredicto completo. Mezclarlos
+  // con los de DefiLlama, cuyo veredicto es parcial, diluiría el dato y lo haría falso.
+  const top = all.filter(p => p.source === 'coingecko');
+  const base = top.length ? top : all;
+  const flagged = base.filter(p => (riskOf(p)?.score ?? 100) < 75).length;
+  setBar(`
+    <div class="vb-main">
+      <b class="${flagged / base.length > 0.5 ? 'neg' : ''}">${flagged} de los ${base.length}</b> pools de Solana
+      <b>con más volumen</b> tienen alguna señal de alarma <span class="muted">(${Math.round(flagged / base.length * 100)}%)</span>
+    </div>
+    <div class="vb-stats">
+      <span><b>${base.filter(p => (rotation(p) ?? 0) > 50).length}</b> mueven más de 50× su liquidez</span>
+      <span><b>${base.filter(p => (ageDays(p.createdAt) ?? 999) < 7).length}</b> nacieron esta semana</span>
+      <span><b>${base.filter(p => (p.tvlUsd ?? 0) < 50000).length}</b> no llegan a $50K de liquidez</span>
+      <span><b>${all.filter(p => p.apy != null).length}</b> con APR verificable</span>
+      <span class="muted">universo: ${all.length} pools, todos de la API de CoinGecko</span>
+    </div>`);
+}
+
+// ---------- tabla ----------
+
+const COLS = [
+  { key: 'symbol', label: 'Pool', sortable: true },
+  { key: 'project', label: 'DEX', sortable: true },
+  { key: 'apy', label: 'APR', sortable: true, tip: 'APY total que publica DefiLlama. En blanco si no indexa el pool: CoinGecko no da la comisión de Solana y sin ella el APR no se puede calcular' },
+  { key: 'apyMean30d', label: 'APR 30d', sortable: true, tip: 'APY medio de los últimos 30 días: dice si el rendimiento es estable' },
+  { key: 'tvlUsd', label: 'Liquidez', sortable: true },
+  { key: 'volumeUsd1d', label: 'Vol 24h', sortable: true },
+  { key: 'volumeUsd7d', label: 'Vol 7d', sortable: true },
+  { key: 'fees', label: 'Fees 24h', sortable: true, tip: 'Volumen × comisión, o TVL × APY base / 365' },
+  { key: 'rot', label: 'Rotación', sortable: true, tip: 'Volumen 24h dividido entre la liquidez. Por encima de 50× es volumen desproporcionado' },
+  { key: 'mcap', label: 'MCap', sortable: true, tip: 'Market cap del token base; si no está verificado, FDV' },
+  { key: 'created', label: 'Edad', sortable: true },
+  { key: 'risk', label: 'Veredicto', sortable: true, tip: 'Veredicto de seguridad 0-100: contrato, holders, actividad y antigüedad' },
+];
+
+const sortVal = (p, k) => {
+  switch (k) {
+    case 'symbol': return p.displayName || p.symbol || '';
+    case 'project': return p.project || '';
+    case 'fees': return estFees24h(p) ?? -Infinity;
+    case 'rot': return rotation(p) ?? -Infinity;
+    case 'mcap': return p.mcap ?? p.fdv ?? -Infinity;
+    case 'created': return ageDays(p.createdAt) ?? Infinity;
+    case 'risk': return riskOf(p)?.score ?? -Infinity;
+    default: return p[k] ?? -Infinity;
+  }
+};
+
+function visible() {
+  const q = state.search.toUpperCase();
+  return state.pools.filter(p => {
+    const r = riskOf(p);
+    if (state.minLiq && (p.tvlUsd ?? 0) < state.minLiq) return false;
+    if (q && !((p.displayName || '') + ' ' + p.symbol).toUpperCase().includes(q)) return false;
+    switch (state.only) {
+      case 'clean':   if ((r?.score ?? 0) < 75) return false; break;
+      case 'flagged': if ((r?.score ?? 100) >= 75) return false; break;
+      case 'stable':  if (stablePairKind(tokens(p)) == null) return false; break;
+      case 'blue': {
+        const t = tokens(p).map(s => String(s).toUpperCase());
+        if (t.length < 2 || !t.every(s => BLUE_CHIPS.has(s))) return false;
+        break;
+      }
+      case 'meme':  if (!state.memeSyms || !tokens(p).some(s => state.memeSyms.has(String(s).toUpperCase()))) return false; break;
+      case 'stock': if (!state.stockSyms || !tokens(p).some(s => state.stockSyms.has(String(s).toUpperCase()))) return false; break;
+    }
+    return true;
+  }).sort((a, b) => {
+    const va = sortVal(a, state.sortKey), vb = sortVal(b, state.sortKey);
+    if (typeof va === 'string' || typeof vb === 'string') return String(va).localeCompare(String(vb)) * state.sortDir;
+    return (va - vb) * state.sortDir;
+  });
+}
+
+// El * marca veredicto parcial: sin ficha de token ni holders no es comparable.
+const pill = (r, partial) => (r
+  ? `<span class="verdict-pill v-${r.verdict.key}${partial ? ' partial' : ''}"${partial ? ' title="Parcial: faltan contrato y holders. Ábrelo para completarlo"' : ''}><b>${r.score}${partial ? '*' : ''}</b> ${escapeHtml(r.verdict.label)}</span>`
+  : '<span class="muted">…</span>');
+
+function renderPagination(total) {
+  const el = document.getElementById('pagination');
+  if (!el) return;
+  const pages = Math.max(1, Math.ceil(total / state.pageSize));
+  state.page = Math.min(state.page, pages);
+  el.innerHTML = '';
+  if (total <= state.pageSize) return;
+  const mk = (txt, page, off) => {
+    const b = document.createElement('button');
+    b.textContent = txt; b.disabled = off;
+    b.onclick = () => { state.page = page; render(); window.scrollTo({ top: 0 }); };
+    return b;
+  };
+  el.appendChild(mk('‹ Anterior', state.page - 1, state.page <= 1));
+  const s = document.createElement('span');
+  s.textContent = `Página ${state.page} de ${pages}`;
+  el.appendChild(s);
+  el.appendChild(mk('Siguiente ›', state.page + 1, state.page >= pages));
+}
+const prettyDex = s => String(s || '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+function render() {
+  renderVerdictBar();
+  const all = visible();
+  const table = document.getElementById('pools-table');
+  const note = document.getElementById('empty-note');
+  table.style.display = all.length ? '' : 'none';
+  note.innerHTML = all.length ? '' : (state.pools.length ? '<div class="gt-pending">Ningún pool cumple esos filtros.</div>' : '');
+  document.getElementById('row-count').textContent = state.pools.length ? `${all.length} de ${state.pools.length} pools` : '';
+  renderPagination(all.length);
+  if (!all.length) return;
+  const start = (state.page - 1) * state.pageSize;
+  const rows = all.slice(start, start + state.pageSize);
+
+  const thead = document.createElement('tr');
+  COLS.forEach(c => {
+    const th = document.createElement('th');
+    th.textContent = c.label + (state.sortKey === c.key ? (state.sortDir < 0 ? ' ↓' : ' ↑') : '');
+    if (state.sortKey === c.key) th.classList.add('sorted');
+    if (c.tip) th.title = c.tip;
+    th.onclick = () => {
+      if (state.sortKey === c.key) state.sortDir *= -1;
+      else { state.sortKey = c.key; state.sortDir = c.key === 'symbol' || c.key === 'project' ? 1 : -1; }
+      state.page = 1;
+      render();
+    };
+    thead.appendChild(th);
+  });
+  table.querySelector('thead').replaceChildren(thead);
+
+  table.querySelector('tbody').replaceChildren(...rows.map(p => {
+    const r = riskOf(p), rot = rotation(p), fees = estFees24h(p);
+    const tr = document.createElement('tr');
+    tr.className = 'pool-row' + (r && r.score < 25 ? ' row-danger' : '');
+    tr.innerHTML = `
+      <td><span class="pool-name">${escapeHtml(p.displayName || p.symbol)}</span></td>
+      <td>${escapeHtml(prettyDex(p.project))}</td>
+      <td>${p.apy != null ? `<span class="apy-main">${fmtPct(p.apy)}</span>` : '<span class="muted" title="DefiLlama no indexa este pool">—</span>'}</td>
+      <td>${fmtPct(p.apyMean30d)}</td>
+      <td class="${(p.tvlUsd ?? 0) < 50000 ? 'neg' : ''}">${fmtUsd(p.tvlUsd)}</td>
+      <td>${fmtUsd(p.volumeUsd1d)}</td>
+      <td>${fmtUsd(p.volumeUsd7d)}</td>
+      <td>${fmtUsd(fees)}</td>
+      <td class="${rot > 50 ? 'neg' : ''}">${rot == null ? '—' : rot > 1000 ? Math.round(rot).toLocaleString('es-ES') + '×' : rot.toFixed(1) + '×'}</td>
+      <td>${fmtUsd(p.mcap ?? p.fdv)}${p.mcap == null && p.fdv != null ? '<span class="muted"> FDV</span>' : ''}</td>
+      <td class="${(ageDays(p.createdAt) ?? 999) < 7 ? 'neg' : ''}">${fmtAgeShort(p.createdAt)}</td>
+      <td>${pill(r, p.riskPartial && !p.tokenInfo)}</td>`;
+    tr.onclick = () => open(p);
+    return tr;
+  }));
+}
+
+// ---------- ficha: la del analizador original, con el veredicto encima ----------
+
+async function open(p) {
+  openDetail(p, p.gtMatch);
+  // el contrato y los holders solo se piden al abrir: son 2 llamadas por pool
+  if (!p.tokenInfo && !p.infoTried) {
+    p.infoTried = true;
+    const [info, holders] = await Promise.all([
+      fetchTokenInfo(SOL, p.baseToken?.address).catch(() => null),
+      fetchTopHolders(SOL, p.baseToken?.address).catch(() => null),
+    ]);
+    p.tokenInfo = info; p.holders = holders;
+    const r = computeRisk({ pool: p, info, holders });
+    state.risk.set(p.pool, r); p.risk = r;
+    const { renderRiskBox } = await import('./detail.js');
+    renderRiskBox({ p });
+    render();
+  }
+}
+
+// ---------- listas de símbolos (categorías de CoinGecko) ----------
+
+async function ensureSyms(kind) {
+  if (kind === 'stock' && state.stockSyms) return;
+  if (kind === 'meme' && state.memeSyms) return;
+  state.symsState = 'loading'; render();
+  try {
+    if (kind === 'stock') state.stockSyms = await fetchTokenizedStockSymbols();
+    else state.memeSyms = await fetchMemeSymbols();
+    state.symsState = 'ok';
+  } catch { state.symsState = 'error'; }
+  render();
+}
+
+async function fetchMemeSymbols() {
+  const { fetchCgMarkets } = await import('./cg.js');
+  const syms = new Set();
+  for (const cat of ['meme-token', 'solana-meme-coins']) {
+    for (let page = 1; page <= 2; page++) {
+      const list = await fetchCgMarkets(cat, page).catch(() => null);
+      if (!Array.isArray(list) || !list.length) break;
+      list.forEach(c => { if (c.symbol) syms.add(String(c.symbol).toUpperCase()); });
+      if (list.length < 250) break;
+    }
+  }
+  if (!syms.size) throw new Error('sin símbolos de memecoins');
+  return syms;
+}
+
+// ---------- controles ----------
+
+let t;
+document.getElementById('search').addEventListener('input', e => {
+  clearTimeout(t); t = setTimeout(() => { state.search = e.target.value.trim(); state.page = 1; render(); }, 200);
+});
+document.getElementById('min-liq').addEventListener('change', e => { state.minLiq = +e.target.value; state.page = 1; render(); });
+document.getElementById('reload-btn').addEventListener('click', () => { state.risk.clear(); state.pools = []; load(); });
+
+document.querySelectorAll('[data-only]').forEach(btn => {
+  btn.onclick = async () => {
+    const v = btn.dataset.only;
+    state.only = state.only === v ? null : v;
+    document.querySelectorAll('[data-only]').forEach(b => b.classList.toggle('active', b.dataset.only === state.only));
+    if (state.only === 'stock' || state.only === 'meme') await ensureSyms(state.only);
+    state.page = 1;
+    render();
+  };
+});
+
+load();
