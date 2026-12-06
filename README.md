@@ -25,7 +25,7 @@ the share the protocol keeps, and a risk verdict. The top row by volume is the f
 *The verdict, with every reason visible and traced to an API field. The `ՍЅᎠТ` pool passes
 Coingecko's own gt_score and has revoked authorities — and still scores 8/100.*
 
-![Three suggested ranges with $10,000 of capital: typical and bad case in dollars](docs/3-ranges.jpg)
+![Three suggested ranges with $10,000 of capital: typical and bad case in dollars](docs/3-ranges.png)
 *Three ranges backtested over every historical window. Enter your capital and the result is in
 dollars against simply holding: fees earned, impermanent loss, gas, and the net.*
 
@@ -34,9 +34,11 @@ dollars against simply holding: fees earned, impermanent loss, gas, and the net.
 and what the liquidity did underneath it. A pool paying 300% on the day its TVL collapsed is not
 paying 300%.*
 
-![Full-range view for a constant-product AMM, with Uniswap v2 impermanent loss](docs/5-full-range.jpg)
+![Full-range view for a constant-product AMM, with Uniswap v2 impermanent loss](docs/5-full-range.png)
 *And when choosing a range is not possible — 309 of the 500 pools run on constant-product AMMs —
-it says so and switches to full-range maths instead of offering a decision that does not exist.*
+it says so and switches to full-range maths instead of offering a decision that does not exist.
+Here that honesty costs the pool its pitch: 11.7% APR does not cover the impermanent loss, so the
+answer on $10K is **−$56 at 25 days**, not a yield.*
 
 ---
 
@@ -87,7 +89,9 @@ which is a different question with different maths.
    an Orca Whirlpool and 1544 for a Raydium CLMM. For those, suggesting three ranges would be
    offering a decision that does not exist, so they get a single full-range view, the Uniswap v2
    IL formula, and no yield haircut for time out of range — because there is no out of range.
-   On PUMP/USDC that is the difference between showing −$406 and showing +$8 on $10K.
+   On PUMP/USDC, with the pool's APR as it stood on 6 December, that was the difference between
+   showing −$406 and showing +$8 on $10K over 25 days. Both numbers move with the pool's APR —
+   the screenshot above is a later reading of the same pool — but the maths behind them does not.
 
 3. **Capital allocation.** Enter what you would invest and get the result **in dollars against
    simply holding the two tokens**: fees earned, IL paid, gas, and the net. Plus a custom-range
