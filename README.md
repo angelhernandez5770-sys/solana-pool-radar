@@ -15,6 +15,26 @@ instance, trades under $600K a day and never reaches the top 500.
 
 ---
 
+## What it looks like
+
+![The radar: 500 Solana pools with fee, APR, liquidity and a verdict each](docs/1-radar.jpg)
+*The universe. 500 pools sorted by 24h volume, each with the fee read from its on-chain account
+and a risk verdict. The top row by volume is the fake USDT.*
+
+![Verdict 8/100 Avoid: impersonates USDT, top 10 hold 99%, six days old](docs/2-verdict.jpg)
+*The verdict, with every reason visible and traced to an API field. The `ՍЅᎠТ` pool passes
+Coingecko's own gt_score and has revoked authorities — and still scores 8/100.*
+
+![Three suggested ranges with $10,000 of capital: typical and bad case in dollars](docs/3-ranges.jpg)
+*Three ranges backtested over every historical window. Enter your capital and the result is in
+dollars against simply holding: fees earned, impermanent loss, gas, and the net.*
+
+![Full-range view for a constant-product AMM, with Uniswap v2 impermanent loss](docs/4-full-range.jpg)
+*And when choosing a range is not possible — 309 of the 500 pools run on constant-product AMMs —
+it says so and switches to full-range maths instead of offering a decision that does not exist.*
+
+---
+
 ## The finding it is built on
 
 Of the **500 highest-volume Solana pools**, **~70% show at least one red flag**: volume
@@ -125,6 +145,44 @@ below was built **from 1 December 2026 onwards**, in this folder, for this hacka
 
 DefiLlama is used for one thing only: the 30-day average APY and the daily APR/TVL chart of pools it
 indexes. It contributes **no pools** to the universe.
+
+**Attribution:** Powered by [Coingecko API](https://www.coingecko.com/en/api) · on-chain data provided
+by [GeckoTerminal](https://www.geckoterminal.com). The attribution is shown in the footer of both pages,
+below the data it describes.
+
+---
+
+## How Solana is used
+
+Solana is not a label here: every number in the table is either Solana on-chain data or computed from it.
+
+1. **The universe is Solana and nothing else.** `/onchain/pools/megafilter?networks=solana`, 25 pages,
+   the 500 highest-volume pools on the network.
+
+2. **Pool fees are read from the chain, not from an API.** The browser calls Solana's public JSON-RPC
+   (`getMultipleAccounts`, base64) and parses each pool's account layout:
+
+   | Program | Address | What we read |
+   |---|---|---|
+   | Orca Whirlpool | `whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc` | `feeRate` u16 @45, `protocolFeeRate` @47 |
+   | Raydium CLMM | `CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK` | the pool's `ammConfig` account |
+   | PumpSwap | `pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA` | one global config PDA for every pool |
+   | Meteora DLMM | `LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo` | `binStep × baseFactor / 1e6` |
+
+   Accounts are requested in batches of 10 and the **owner program is verified** before parsing, so a
+   renamed DEX cannot make us read the wrong layout.
+
+3. **The AMM type is decided by the account, not by the DEX's name.** 309 of the 500 pools are
+   constant-product (301-byte PumpSwap, 752-byte Raydium v4 accounts, no `sqrtPrice`, no `tickSpacing`)
+   and get full-range maths; the concentrated ones (Orca 653 B, Raydium CLMM 1544 B, Meteora DLMM 904 B)
+   get ranges. Suggesting a range where the protocol has none would be a made-up decision.
+
+4. **Solana token security**: mint and freeze authority, honeypot flag, developer holdings and the top
+   holders of each SPL mint, which is what the risk verdict is built on.
+
+5. **One click to the Solana DEX**: every pool links straight into Orca, Raydium, Meteora or PumpSwap,
+   on that pool's own deposit screen — 466 of the 500. The wallet is connected there, never here: this
+   app is read-only and never asks for a signature.
 
 ---
 
