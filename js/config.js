@@ -138,6 +138,20 @@ export function stablePairKind(symbols) {
 // categoría más obvia: sus 250 miembros son en su mayoría infraestructura del sector
 // (LINK, XLM…), no activos reales tokenizados. Meterla convertiría el filtro en
 // ruido: cualquier pool de LINK aparecería como RWA.
+// DEX de producto constante: la liquidez cubre toda la curva y NO se elige rango.
+//
+// Verificado leyendo la cuenta del pool en la cadena, no por el nombre del DEX:
+//   pumpswap    301 B · pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA · sin sqrtPrice
+//               ni tickSpacing, y una sola cuenta global de comisiones
+//   raydium v4  752 B · 675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8
+// frente a los concentrados, que sí llevan ticks:
+//   orca 653 B · raydium-clmm 1544 B · meteora DLMM 904 B · meteora DAMM v2 1112 B
+//
+// Importa porque son 309 de los 500 pools del universo: ofrecerles rangos sugeridos
+// es ofrecer una decisión que en ese DEX no se puede tomar, y de paso recortaba su
+// rendimiento por un "tiempo en rango" que allí siempre es del 100%.
+export const FULL_RANGE_DEX = new Set(['pumpswap', 'raydium']);
+
 // Envoltorios 1:1 cuyo market cap propio engaña, y el activo del que hay que tomarlo.
 //
 // El token base de "SOL / USDC" en Solana es WSOL, cuyo coingecko_coin_id es

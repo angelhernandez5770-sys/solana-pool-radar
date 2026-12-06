@@ -1,9 +1,9 @@
 // Vista de detalle de un pool: información general, métricas por periodo,
 // gráfica APY/TVL, gráfica de precio con bandas de rango y estrategia LP.
 
-import { chainByLlama, VE33_PREFIXES, stableCcy, stablePairKind } from './config.js';
+import { chainByLlama, VE33_PREFIXES, stableCcy, stablePairKind, FULL_RANGE_DEX } from './config.js';
 import { fetchPoolChart, gtPool, gtOhlcv, matchAnyPool, dsPair, fetchGasUsd, fetchUniV3FeeInfo } from './api.js';
-import { computeRanges, backtestBand } from './ranges.js';
+import { computeRanges, backtestBand, backtestFullRange } from './ranges.js';
 import { computeReliability, apyRegularity, estFees24h, parseFeeMeta, feeAprSeries, rangeConcentration } from './metrics.js';
 import { fmtUsd, fmtPct, fmtPrice, fmtDate, fmtAge, prettyProject, escapeHtml, signClass } from './format.js';
 import { addPosition } from './positions.js';
@@ -97,7 +97,7 @@ export async function openDetail(p, preMatch) {
     </div>
     <div class="chart-box"><div style="position:relative;height:300px"><canvas id="price-chart"></canvas></div><div id="price-pending" class="gt-pending" style="margin-top:8px">Cargando precio histórico (OHLCV)…</div></div>
 
-    <div class="section-title">Estrategia de rango para LP concentrada <span class="hint">basada en volatilidad y comportamiento histórico — no es una predicción</span></div>
+    <div class="section-title" id="ranges-title">Estrategia de rango para LP concentrada <span class="hint">basada en volatilidad y comportamiento histórico — no es una predicción</span></div>
     <div class="capital-row">
       <label>Capital a aportar (USD) <input type="number" id="cap-input" min="0" step="100" placeholder="ej. 1000" value="${capitalUsd ?? ''}"></label>
       <label>Gas entrar + salir (USD) <input type="number" id="gas-input" min="0" step="any" placeholder="leyendo red…"></label>
@@ -106,7 +106,7 @@ export async function openDetail(p, preMatch) {
     <div class="range-notes" id="gas-source" style="margin-top:0;border-top:none;padding-top:0">Leyendo el precio del gas actual de la red…</div>
     <div class="ranges-grid" id="ranges-grid"><div class="gt-pending">Pendiente del histórico de precio…</div></div>
 
-    <div class="section-title">Probar un rango a medida <span class="hint">escribe mín y máx y verás cuánto cobrarías con ese rango, antes de abrir la posición · usa el mismo capital que has puesto arriba</span></div>
+    <div class="section-title" id="custom-title">Probar un rango a medida <span class="hint">escribe mín y máx y verás cuánto cobrarías con ese rango, antes de abrir la posición · usa el mismo capital que has puesto arriba</span></div>
     <div class="capital-row" id="save-pos-row">
       <label>Mín <input type="number" id="pos-low" step="any" placeholder="precio mínimo"></label>
       <label>Máx <input type="number" id="pos-high" step="any" placeholder="precio máximo"></label>
@@ -723,6 +723,9 @@ function wireSavePosition(D, ch, bandKey) {
   function simulate() {
     const el = document.getElementById('custom-sim');
     if (!el) return;
+    // En un DEX de rango completo no hay rango que simular: renderFullRange ya ha
+    // dejado ahí la explicación y no se debe pisar con una simulación que no aplica.
+    if (FULL_RANGE_DEX.has(D.p.project)) return;
     const lo = parseFloat(low.value), hi = parseFloat(high.value);
     const last = D.candles?.[D.candles.length - 1]?.c;
     if (!(lo > 0) || !(hi > lo) || !last) { el.innerHTML = ''; return; }
@@ -833,6 +836,78 @@ function renderPriceChart(D, bandKey) {
   activeCharts.push(chart);
 }
 
+// Pools sin rango (PumpSwap, Raydium v4): una tarjeta por horizonte, con el IL
+// clásico de v2 y el rendimiento SIN recortar, porque la posición nunca se sale.
+function renderFullRange(D, el, { yieldAnnual, yieldLabel, gas, gasKnown }) {
+  const titulo = document.getElementById('ranges-title');
+  if (titulo) {
+    titulo.innerHTML = `Qué esperar de esta posición <span class="hint">este DEX es de producto constante: tu liquidez cubre todos los precios y <b>no se elige rango</b></span>`;
+  }
+  // El simulador de rango a medida no aplica: aquí no hay rango que simular.
+  const ct = document.getElementById('custom-title');
+  const cr = document.getElementById('save-pos-row');
+  const cs = document.getElementById('custom-sim');
+  if (ct) ct.style.display = 'none';
+  if (cr) cr.style.display = 'none';
+  if (cs) {
+    cs.innerHTML = `<div class="range-notes">En ${prettyProject(D.p.project)} la posición es siempre de rango completo,
+      así que no hay rango que probar ni tiempo fuera de rango que calcular. Si quieres concentrar liquidez en este par,
+      mira si existe en un DEX que lo permita (Orca, Raydium CLMM o Meteora) con el botón «Comparar este par».</div>`;
+  }
+
+  const f = v => Math.abs(v) >= 1000 ? fmtUsd(Math.abs(v))
+    : Math.abs(v) > 0 && Math.abs(v) < 0.01 ? '$' + Math.abs(v).toPrecision(2) : '$' + Math.abs(v).toFixed(2);
+
+  const cards = (D.ranges || []).map(r => {
+    const bt = backtestFullRange(D.candles || [], r.days);
+    if (!bt) return '';
+    // sin recorte por tiempo en rango ni multiplicador de concentración
+    const feeEst = yieldAnnual != null ? yieldAnnual * (r.days / 365) : null;
+    const net = feeEst != null ? feeEst + bt.ilMed : null;
+    const netBad = feeEst != null ? feeEst + bt.ilP10 : null;
+
+    let capHtml = '';
+    if (capitalUsd && net != null) {
+      const typ = capitalUsd * net / 100 - gas, bad = capitalUsd * netBad / 100 - gas;
+      const cell = v => `<b class="${signClass(v)}">${v >= 0 ? '+' : '−'}${f(v)}</b>`;
+      capHtml = `<div class="capital-box">
+        Con ${f(capitalUsd)} en ${r.days} días, frente a guardar los tokens:<br>
+        Caso típico: ${cell(typ)} · Caso malo: ${cell(bad)}<br>
+        <span class="muted">comisiones +${f(capitalUsd * feeEst / 100)} · IL típico −${f(capitalUsd * Math.abs(bt.ilMed) / 100)} · ${
+          gasKnown ? 'gas −' + f(gas) : '<span class="neg">gas no incluido</span>'}</span>
+      </div>`;
+    } else if (capitalUsd && feeEst == null) {
+      const breakeven = -bt.ilMed / (r.days / 365);
+      capHtml = `<div class="capital-box">
+        Con ${f(capitalUsd)} en ${r.days} días. <span class="neg">No hay APR para este pool</span>, pero sí su coste:<br>
+        Impermanent loss típico: <b class="neg">−${f(capitalUsd * Math.abs(bt.ilMed) / 100)}</b><br>
+        <b>Tendría que rendir al menos <span class="pos">${fmtPct(breakeven, { decimals: 1 })} anual</span></b> para empatar.
+      </div>`;
+    }
+
+    return `
+    <div class="range-card" style="border-top:3px solid ${RANGE_COLORS[r.key].line}">
+      <h4>${r.days} días</h4>
+      <div class="r-sub">${r.sub} · posición de rango completo</div>
+      <div class="r-line"><span>Rango</span><b>todos los precios</b></div>
+      <div class="r-line"><span>Tiempo cobrando</span><b class="pos">100%</b></div>
+      <div class="r-notes">
+        IL vs HODL al cierre del horizonte (histórico): mediana
+        <span class="${signClass(bt.ilMed)}">${fmtPct(bt.ilMed, { sign: true, decimals: 1 })}</span> ·
+        peor decil <span class="neg">${fmtPct(bt.ilP10, { sign: true, decimals: 1 })}</span><br>
+        <span class="muted">(${bt.windows} ventanas solapadas de ${r.days}d — orientativo, no son muestras independientes.
+        Fórmula de producto constante 2√r/(1+r)−1, no la de rango concentrado)</span>
+        ${feeEst != null ? `<br>Rendimiento <b>en ${r.days} días</b>: ${fmtPct(feeEst, { decimals: 1 })} =
+          ${fmtPct(yieldAnnual, { decimals: 1 })} anual × ${r.days}/365 <span class="muted">(${yieldLabel}; sin recorte: nunca estás fuera de rango)</span>
+          <br>Neto <b>en ${r.days} días</b>: <b class="${signClass(net)}">${fmtPct(net, { sign: true, decimals: 1 })}</b>` : ''}
+      </div>
+      ${capHtml}
+    </div>`;
+  }).join('');
+
+  el.innerHTML = cards || '<div class="gt-pending">Histórico de precio insuficiente para estimar el impermanent loss.</div>';
+}
+
 function renderRanges(D) {
   const el = document.getElementById('ranges-grid');
   if (!D.ranges) {
@@ -872,6 +947,15 @@ function renderRanges(D) {
   const gasRaw = parseFloat(document.getElementById('gas-input')?.value);
   const gasKnown = gasRaw >= 0;
   const gas = gasKnown ? gasRaw : 0;
+
+  // En un AMM de producto constante no se elige rango: la liquidez cubre toda la
+  // curva. Ofrecer tres bandas ahí sería ofrecer una decisión que no existe, y
+  // además recortaba el rendimiento por un tiempo en rango que siempre es del 100%.
+  if (FULL_RANGE_DEX.has(D.p.project)) {
+    renderFullRange(D, el, { yieldAnnual, yieldLabel, gas, gasKnown });
+    return;
+  }
+
   el.innerHTML = D.ranges.map(r => {
     const conc = concentrationFor(r.low, r.high);
     const mult = conc?.reliable ? conc.multiplier : 1;

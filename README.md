@@ -48,6 +48,14 @@ which is a different question with different maths.
    window, not a rule of thumb. Validated against the classic Uniswap v2 formula: −2.02% theoretical
    vs −2.04% computed for a near-full range at +50%.
 
+   And it knows when that maths does **not** apply. 309 of the 500 pools run on constant-product
+   AMMs where you cannot pick a range at all — verified from the chain, not from the DEX name:
+   a PumpSwap pool account is 301 bytes with no `sqrtPrice` and no `tickSpacing`, against 653 for
+   an Orca Whirlpool and 1544 for a Raydium CLMM. For those, suggesting three ranges would be
+   offering a decision that does not exist, so they get a single full-range view, the Uniswap v2
+   IL formula, and no yield haircut for time out of range — because there is no out of range.
+   On PUMP/USDC that is the difference between showing −$406 and showing +$8 on $10K.
+
 3. **Capital allocation.** Enter what you would invest and get the result **in dollars against
    simply holding the two tokens**: fees earned, IL paid, gas, and the net. Plus a custom-range
    simulator to see the trade-off between concentrating (more fees per dollar) and falling out of

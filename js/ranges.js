@@ -122,6 +122,31 @@ export function backtestBand(cs, lowRel, highRel, days) {
   };
 }
 
+// IL clásico de un AMM de producto constante (Uniswap v2 y equivalentes), donde la
+// liquidez cubre toda la curva: 2√r/(1+r) − 1, con r = precio final / precio inicial.
+export const fullRangeIL = r => (r > 0 ? 2 * Math.sqrt(r) / (1 + r) - 1 : 0);
+
+// El mismo backtest que backtestBand pero para una posición sin rango.
+//
+// POR QUÉ hace falta: en PumpSwap o Raydium v4 no eliges rango, tu liquidez está
+// siempre activa. Aplicarles el backtest de banda cometía dos errores a la vez:
+// recortaba el rendimiento por un "tiempo en rango" que allí es siempre del 100%, y
+// calculaba el IL con la fórmula de rango concentrado en lugar de la de v2.
+export function backtestFullRange(cs, days) {
+  const closes = cs.map(c => c.c);
+  if (closes.length < days + 5) return null;
+  const ils = [];
+  for (let i = 0; i + days < closes.length; i++) {
+    ils.push(fullRangeIL(closes[i + days] / closes[i]));
+  }
+  if (ils.length < 5) return null;
+  ils.sort((a, b) => a - b);
+  return {
+    prob: 100, timeInPct: 100,       // sin rango no hay forma de salirse
+    ilMed: quantile(ils, 0.5) * 100, ilP10: quantile(ils, 0.1) * 100, windows: ils.length,
+  };
+}
+
 export function computeRanges(candles) {
   if (!candles || candles.length < 15) return null;
   const { cs, fixed } = cleanCandles(candles.filter(c => c.c > 0));
