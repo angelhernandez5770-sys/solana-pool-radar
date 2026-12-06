@@ -165,11 +165,17 @@ const sortVal = (p, k) => {
 };
 
 function visible() {
-  const q = state.search.toUpperCase();
+  // La búsqueda se parte en palabras y se exigen todas, en cualquier orden, igual
+  // que en el analizador: así valen "SOL-USDC", "sol usdc", "USDC/SOL" y "SOL / USDC"
+  // sin tener que acertar el separador ni cuál de los dos tokens va primero.
+  const terms = state.search.toUpperCase().split(/[\s\-\/,]+/).filter(Boolean);
   return state.pools.filter(p => {
     const r = riskOf(p);
     if (state.minLiq && (p.tvlUsd ?? 0) < state.minLiq) return false;
-    if (q && !((p.displayName || '') + ' ' + p.symbol).toUpperCase().includes(q)) return false;
+    if (terms.length) {
+      const hay = ((p.displayName || '') + ' ' + p.symbol).toUpperCase();
+      if (!terms.every(t => hay.includes(t))) return false;
+    }
     switch (state.only) {
       case 'clean':   if ((r?.score ?? 0) < 75) return false; break;
       case 'flagged': if ((r?.score ?? 100) >= 75) return false; break;
