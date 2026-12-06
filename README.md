@@ -13,12 +13,13 @@ actually make, and what would it cost me?"*
 
 Of the **500 highest-volume Solana pools**, **~70% show at least one red flag**: volume
 disproportionate to their liquidity, born days ago, or liquidity too thin to exit.
+*(346 of 500 — 69% — on 6 December 2026. The figures move daily; the tool recomputes them live.)*
 
-One example sits in the top 5 by volume: a pool reporting **$433M of liquidity and a $91B FDV**,
-with **revoked authorities and a 62/100 gt_score from Coingecko itself** — so it passes every
-automated check. Its symbol is `ՍЅᎠТ`. That is not USDT: it is Armenian `Ս`, Cyrillic `Ѕ`,
-Cherokee `Ꭰ` and Cyrillic `Т`. 68 holders, top 10 own 99.6%, 28 trades from 5 wallets in 24h.
-**Our verdict: 8/100, Avoid.**
+One example sits in the top 10 by volume: a pool reporting **$502M of liquidity, $1.59B of
+24h volume and an $82B FDV**, with **revoked authorities and a passing gt_score from Coingecko
+itself** — so it clears every automated check. Its symbol is `ՍЅᎠТ`. That is not USDT: it is
+Armenian `Ս`, Cyrillic `Ѕ`, Cherokee `Ꭰ` and Cyrillic `Т`. A handful of holders own almost all of
+it, and the trades come from a handful of wallets. **Our verdict: 10/100, Avoid** — six days old.
 
 ---
 
@@ -41,7 +42,7 @@ which is a different question with different maths.
 
    Cross-checked on Orca SOL/USDC: **182.34% gross** computed here vs **180.69%** reported by
    DefiLlama — under 1% apart. Ours then nets out the protocol's cut: **158.8%, what the LP
-   actually earns.** Coverage: 466 of 500 pools.
+   actually earns.** Coverage: 460 of 500 pools on 6 December 2026.
 
 2. **Impermanent loss with exact concentrated-liquidity maths**, backtested over every historical
    window, not a rule of thumb. Validated against the classic Uniswap v2 formula: −2.02% theoretical
@@ -114,7 +115,8 @@ In production it is stored as a Vercel **Secret**.
 
 ## Honest limitations
 
-- 33 of 500 pools run on DEXes whose account layout we do not parse: they show **—**, not a guess.
+- Around 40 of the 500 pools run on DEXes whose account layout we do not parse (Meteora DAMM v2,
+  PancakeSwap-Solana and others): they show **—**, not a guess.
 - Meteora DLMM charges a volatility-based variable fee on top of the base fee, which a snapshot of
   the account cannot reveal: its APR is therefore **understated**, never inflated.
 - No historical TVL exists publicly, so reconstructed APR divides by today's TVL.
