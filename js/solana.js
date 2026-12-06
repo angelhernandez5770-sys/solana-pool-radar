@@ -64,6 +64,7 @@ async function load() {
         p.poolMeta = f.feePct + '%';
         p.protocolPct = f.protocolPct;
         p.lpShare = f.lpShare;
+        p.feeConservador = !!f.conservador;
         p.aprOnchain = aprFromFee(p, f);
         if (p.aprOnchain != null) { p.apyBase = p.aprOnchain; p.apy = p.aprOnchain; }
       });
@@ -121,6 +122,7 @@ function renderVerdictBar() {
 const COLS = [
   { key: 'symbol', label: 'Pool', sortable: true },
   { key: 'project', label: 'DEX', sortable: true },
+  { key: 'feePct', label: 'Comisión', sortable: true, tip: 'Lo que paga quien intercambia en este pool, leído de su cuenta en la cadena. Debajo, la parte que se queda el protocolo: esa el proveedor de liquidez no la cobra' },
   { key: 'apy', label: 'APR', sortable: true, tip: 'APY total que publica DefiLlama. En blanco si no indexa el pool: CoinGecko no da la comisión de Solana y sin ella el APR no se puede calcular' },
   { key: 'apyMean30d', label: 'APR 30d', sortable: true, tip: 'APY medio de los últimos 30 días: dice si el rendimiento es estable' },
   { key: 'tvlUsd', label: 'Liquidez', sortable: true },
@@ -132,6 +134,22 @@ const COLS = [
   { key: 'created', label: 'Edad', sortable: true },
   { key: 'risk', label: 'Veredicto', sortable: true, tip: 'Veredicto de seguridad 0-100: contrato, holders, actividad y antigüedad' },
 ];
+
+// Comisión del pool: lo que paga quien intercambia, y qué parte se queda el
+// protocolo. Ese recorte es la diferencia entre el APR que publica cualquier
+// ranking y lo que de verdad cobra el proveedor de liquidez, así que se enseña
+// junto al número en vez de esconderlo en la ficha.
+function feeCell(p) {
+  if (p.feePct == null) {
+    return '<span class="muted" title="No sabemos leer el formato de cuenta de este DEX: antes que inventar una comisión, no la damos">—</span>';
+  }
+  const pct = p.feePct < 0.01 ? p.feePct.toFixed(4) : p.feePct.toFixed(2).replace(/0$/, '');
+  const recorte = p.protocolPct != null && p.protocolPct > 0
+    ? `<span class="fee-cut" title="El protocolo se queda este ${p.protocolPct.toFixed(0)}% de las comisiones: el proveedor de liquidez cobra el resto">−${p.protocolPct.toFixed(0)}% protocolo</span>`
+    : '';
+  const aviso = p.feeConservador ? ' <span class="muted" title="Meteora DLMM añade una comisión variable por volatilidad que no se puede leer de una foto de la cuenta: la real es algo mayor">+var</span>' : '';
+  return `<span class="fee-main">${pct}%${aviso}</span>${recorte}`;
+}
 
 const sortVal = (p, k) => {
   switch (k) {
@@ -238,6 +256,7 @@ function render() {
     tr.innerHTML = `
       <td><span class="pool-name">${escapeHtml(p.displayName || p.symbol)}</span></td>
       <td>${escapeHtml(prettyDex(p.project))}</td>
+      <td>${feeCell(p)}</td>
       <td>${p.apy != null ? `<span class="apy-main">${fmtPct(p.apy)}</span>` : '<span class="muted" title="DefiLlama no indexa este pool">—</span>'}</td>
       <td>${fmtPct(p.apyMean30d)}</td>
       <td class="${(p.tvlUsd ?? 0) < 50000 ? 'neg' : ''}">${fmtUsd(p.tvlUsd)}</td>

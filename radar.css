@@ -18,6 +18,12 @@
 .chip-btn:hover { color: var(--text); }
 .chip-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(47,230,168,.08); }
 
+/* ---- comisión del pool ---- */
+.fee-main { display: block; }
+.fee-cut {
+  display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px;
+}
+
 /* ---- tabla ---- */
 .pool-row { cursor: pointer; }
 .pool-row.row-danger td:first-child { box-shadow: inset 3px 0 0 #f85149; }
