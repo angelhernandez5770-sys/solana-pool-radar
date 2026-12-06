@@ -58,6 +58,9 @@ export async function openDetail(p, preMatch) {
         <div class="detail-sub" id="reliab-sub"></div>
       </div>
       <div class="head-actions">
+        ${new URLSearchParams(location.search).has('pool')
+          ? `<button class="copy-btn" data-copy="${escapeHtml(location.href)}" title="Copia el enlace a esta ficha para pasárselo a alguien: quien lo abra entra directamente en este pool, sin tener que buscarlo">🔗 Copiar enlace</button>`
+          : ''}
         <button class="copy-btn" id="compare-btn" title="Ver todos los pools de este mismo par, en todas las redes cargadas">⇄ Comparar este par</button>
         <button class="close-btn" id="detail-close" title="Cerrar (Esc)">✕</button>
       </div>
@@ -396,7 +399,14 @@ function onCopyClick(e) {
   copiarAlPortapapeles(btn.dataset.copy).then(ok => {
     btn.textContent = ok ? '✓ Copiado' : '✕ Cópialo con Ctrl+C';
     btn.classList.add(ok ? 'copied' : 'copy-failed');
-    if (!ok) seleccionarTexto(btn.closest('.addr-row')?.querySelector('code'));
+    if (!ok) {
+      // Si el texto está a la vista (las direcciones), se selecciona y basta con
+      // Ctrl+C. El enlace no está en pantalla, así que hay que enseñarlo: un prompt
+      // es feo, pero deja copiar a mano, y quedarse sin nada no es una opción.
+      const code = btn.closest('.addr-row')?.querySelector('code');
+      if (code) seleccionarTexto(code);
+      else window.prompt('Copia el enlace con Ctrl+C:', btn.dataset.copy);
+    }
     setTimeout(() => {
       btn.textContent = old;
       btn.classList.remove('copied', 'copy-failed');
