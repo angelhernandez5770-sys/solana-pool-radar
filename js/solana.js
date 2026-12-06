@@ -381,14 +381,37 @@ function setUrlPool(address) {
 
 document.addEventListener('detail-closed', () => setUrlPool(null));
 
+// Aviso propio para el enlace: la barra de arriba la pisa el titular en cuanto llegan
+// los pools, y un enlace que no abre nada no puede quedarse en silencio dejando al que
+// lo recibe mirando la lista sin saber si ha ido a parar al sitio correcto.
+function avisoEnlace(html) {
+  let el = document.getElementById('link-notice');
+  if (!html) { el?.remove(); return; }
+  if (!el) {
+    el = document.createElement('section');
+    el.id = 'link-notice';
+    document.getElementById('verdict-bar').after(el);
+  }
+  el.innerHTML = html;
+}
+
 async function abrirPoolDeLaUrl() {
   const addr = urlPool();
   if (!addr) return;
+  avisoEnlace(`<span class="spinner"></span>Abriendo el pool del enlace…`);
   // Siempre suelto, aunque el pool esté entre los 500: así la ficha no depende de que
   // el universo haya terminado de cargar, y el enlace sigue valiendo cuando ese pool se
   // cae del corte de volumen.
   const p = await fetchPoolByAddress(addr).catch(() => null);
-  if (!p) { setUrlPool(null); return; }
+  if (!p) {
+    avisoEnlace(`<span class="neg">⚠ Este enlace no ha abierto ningún pool.</span>
+      CoinGecko no encuentra la dirección <code>${escapeHtml(addr)}</code> en Solana:
+      puede que esté incompleta al copiarla, o que ese pool ya no exista.
+      Abajo tienes el listado completo.`);
+    setUrlPool(null);
+    return;
+  }
+  avisoEnlace(null);
   state.risk.set(p.pool, computeRisk({ pool: p, info: null, holders: null }));
   // La comisión del contrato y DefiLlama, en paralelo: sin la primera el pool mostraría
   // el APY de DefiLlama en vez del APR que calculamos aquí, y sin la segunda no habría

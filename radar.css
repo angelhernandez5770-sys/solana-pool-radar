@@ -4,6 +4,11 @@
 
 /* ---- titular ---- */
 #verdict-bar { padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+#link-notice {
+  padding: 10px 20px; border-bottom: 1px solid var(--border);
+  background: var(--bg3); font-size: 13px; color: var(--muted);
+}
+#link-notice code { font-family: Consolas, monospace; color: var(--text); overflow-wrap: anywhere; }
 .vb-loading { color: var(--muted); font-size: 13px; }
 .vb-main { font-size: 19px; line-height: 1.45; }
 .vb-main b { font-size: 23px; }
