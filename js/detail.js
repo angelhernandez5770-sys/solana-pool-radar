@@ -524,13 +524,19 @@ function renderAddresses(D, ch) {
     </div>` : '';
   if (gt) {
     const dep = p.chain === 'Solana' ? DEX_DEPOSITO[gt.dexId] : null;
-    if (dep) rows.push(`
+    if (dep) {
+      // Se enseña el dominio al lado del botón: en un sitio donde vas a conectar la
+      // cartera, el usuario tiene que poder comprobar a dónde va ANTES de pulsar.
+      const depUrl = dep.url(encodeURIComponent(gt.address));
+      const depHost = new URL(depUrl).hostname;
+      rows.push(`
       <div class="addr-row">
         <span class="a-label">Entrar</span>
-        <span class="ext-links"><a class="dex-deposit" href="${escapeHtml(dep.url(encodeURIComponent(gt.address)))}"
+        <span class="ext-links"><a class="dex-deposit" href="${escapeHtml(depUrl)}"
           target="_blank" rel="noopener"
-          title="Abre este pool concreto en ${escapeHtml(dep.label)}, listo para depositar. Conectas tu cartera allí: aquí no se firma nada.">Abrir en ${escapeHtml(dep.label)} ↗</a></span>
+          title="Abre este pool concreto en ${escapeHtml(dep.label)}, listo para depositar. Conectas tu cartera allí: aquí no se firma nada.">Abrir en ${escapeHtml(dep.label)} ↗</a><span class="dex-host">${escapeHtml(depHost)}</span></span>
       </div>`);
+    }
     // El enlace a esta ficha no se pinta: ya está en la barra de direcciones, y quien
     // está mirando el pool no necesita que se lo repitan. Sirve para pasárselo a otro.
     rows.push(row('Pool', gt.address));
