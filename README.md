@@ -5,6 +5,7 @@ Not a yield ranking: a tool that answers *"should I put my money in this pool, h
 actually make, and what would it cost me?"*
 
 **Live:** https://solana-pool-radar.vercel.app
+**Demo (2:56):** https://youtu.be/SbNVarmeqZM
 **Track:** Analytics, Data & Media · Long Tail (Coingecko API × Superteam)
 
 ---
