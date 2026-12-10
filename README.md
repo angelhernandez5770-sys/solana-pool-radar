@@ -7,6 +7,43 @@ actually make, and what would it cost me?"*
 **Live:** https://solana-pool-radar.vercel.app
 **Track:** Analytics, Data & Media · Long Tail (Coingecko API × Superteam)
 
+---
+
+## Run it
+
+**Nothing to install.** Open https://solana-pool-radar.vercel.app — it is live, with the key held
+server-side. Give it ~30 s the first time: it pulls 500 pools over 25 pages and then reads every
+pool's fee from the Solana chain.
+
+**To run it yourself**, you need Python 3 and a Coingecko API key on the **Analyst plan or above**
+— `/onchain/pools/megafilter`, which builds the 500-pool universe, is
+[not available on the Demo plan](https://docs.coingecko.com/reference/pools-megafilter). The proxy
+targets `pro-api.coingecko.com` and sends `x-cg-pro-api-key`:
+
+```bash
+git clone https://github.com/angelhernandez5770-sys/solana-pool-radar.git
+cd solana-pool-radar
+cp .env.example .env     # then paste your key into CG_PRO_KEY=
+python serve.py          # → http://localhost:8750
+```
+
+That is the whole setup. `serve.py` uses the Python standard library only — no `pip install`,
+no Node, no build step. The server reads `CG_PRO_KEY` from `.env`, proxies `/cg/...` to Coingecko
+with the header attached, and refuses to serve dotfiles, so the key never reaches the browser.
+
+To check it is up before opening the page:
+
+```bash
+curl http://localhost:8750/cg/ping      # {"gecko_says":"(V3) To the Moon!"}
+curl -I http://localhost:8750/.env      # 404 — dotfiles are blocked
+```
+
+*Verified from a clean `git clone` of this repository on 9 December 2026: page served, proxy
+authenticated against Coingecko, `.env` refused, and page 1 of the megafilter returning 20 pools.*
+
+**If you do not have an Analyst key, use the live site** — it is the same build, deployed from this
+repository, and needs nothing from you.
+
 **Scope:** the radar covers the 500 highest-volume Solana pools — where the money is.
 One click away (and one click back) sits the multi-chain analyzer this project grew from:
 ~15,000 pools across 14 networks, same ranges, same impermanent-loss maths, same capital
@@ -216,7 +253,4 @@ In production it is stored as a Vercel **Secret**.
 
 ## Running it locally
 
-```bash
-cp .env.example .env     # paste your Coingecko key into CG_PRO_KEY
-python serve.py          # http://localhost:8750
-```
+See [Run it](#run-it) at the top: `cp .env.example .env`, paste your key, `python serve.py`.
