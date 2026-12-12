@@ -51,6 +51,13 @@ def api_key():
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # Por defecto esta clase habla HTTP/1.0 y cierra el socket nada mas responder.
+    # En Windows ese cierre llega al navegador como un RST y aborta la descarga a
+    # medias: js/detail.js (72 KB) se cortaba en 2 de cada 25 peticiones y, al ser
+    # un modulo ES, la pagina se quedaba colgada en "Cargando...". Medido el 12 dic
+    # 2026. Es seguro: todas las respuestas llevan Content-Length correcto.
+    protocol_version = 'HTTP/1.1'
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
